@@ -195,6 +195,13 @@
       margin-bottom: 14px;
     }
 
+    /* StudioBinder Stripboard Banner Colors */
+    .strip-INT-DAY { background: #ffffff; color: #0f172a; border-left: 6px solid #94a3b8; }
+    .strip-EXT-DAY { background: #fef9c3; color: #713f12; border-left: 6px solid #eab308; }
+    .strip-INT-NIGHT { background: #dbeafe; color: #1e3a8a; border-left: 6px solid #2563eb; }
+    .strip-EXT-NIGHT { background: #dcfce7; color: #14532d; border-left: 6px solid #16a34a; }
+    .strip-DAYBREAK { background: #0f172a; color: #ffffff; }
+
     /* Pop-up Autocomplete StudioBinder Style */
     #autocomplete-popup {
       position: fixed;
@@ -293,20 +300,20 @@
         </button>
 
         <div class="hidden md:flex items-center gap-1 ml-3 bg-slate-200/50 p-1 rounded-xl border border-white/80">
-          <button onclick="switchView('editor')" class="px-3 py-1 rounded-lg text-xs font-semibold bg-white text-slate-900 shadow-sm flex items-center gap-1.5">
+          <button id="top-tab-editor" onclick="switchView('editor')" class="px-3 py-1 rounded-lg text-xs font-semibold bg-white text-slate-900 shadow-sm flex items-center gap-1.5 transition">
             <i data-lucide="pen-tool" class="w-3.5 h-3.5 text-blue-600"></i> Write
           </button>
-          <button onclick="showToast('Mode Breakdown: Menandai properti & talent per scene')" class="px-3 py-1 rounded-lg text-xs font-medium text-slate-600 hover:bg-white/60 flex items-center gap-1.5 transition">
+          <button id="top-tab-breakdown" onclick="switchView('breakdown')" class="px-3 py-1 rounded-lg text-xs font-medium text-slate-600 hover:bg-white/60 flex items-center gap-1.5 transition">
             <i data-lucide="tags" class="w-3.5 h-3.5"></i> Breakdown
           </button>
-          <button onclick="showToast('Mode Visualize: Storyboard & Shotlist')" class="px-3 py-1 rounded-lg text-xs font-medium text-slate-600 hover:bg-white/60 flex items-center gap-1.5 transition">
+          <button id="top-tab-visualize" onclick="switchView('visualize')" class="px-3 py-1 rounded-lg text-xs font-medium text-slate-600 hover:bg-white/60 flex items-center gap-1.5 transition">
             <i data-lucide="eye" class="w-3.5 h-3.5"></i> Visualize
           </button>
-          <button onclick="showToast('Mode Plan: Call Sheet & Jadwal Syuting')" class="px-3 py-1 rounded-lg text-xs font-medium text-slate-600 hover:bg-white/60 flex items-center gap-1.5 transition">
-            <i data-lucide="calendar" class="w-3.5 h-3.5"></i> Plan
+          <button id="top-tab-plan" onclick="switchView('plan')" class="px-3 py-1 rounded-lg text-xs font-medium text-slate-600 hover:bg-white/60 flex items-center gap-1.5 transition">
+            <i data-lucide="calendar" class="w-3.5 h-3.5"></i> Plan (Stripboard)
           </button>
-          <button onclick="showToast('Mode Shoot: Production Sides')" class="px-3 py-1 rounded-lg text-xs font-medium text-slate-600 hover:bg-white/60 flex items-center gap-1.5 transition">
-            <i data-lucide="clapperboard" class="w-3.5 h-3.5"></i> Shoot
+          <button id="top-tab-shoot" onclick="switchView('shoot')" class="px-3 py-1 rounded-lg text-xs font-medium text-slate-600 hover:bg-white/60 flex items-center gap-1.5 transition">
+            <i data-lucide="clapperboard" class="w-3.5 h-3.5"></i> Shoot (Call Sheet)
           </button>
         </div>
       </div>
@@ -545,6 +552,177 @@
         </div>
       </div>
     </div>
+
+    <!-- ========================================================= -->
+    <!-- VIEW 3: SCRIPT BREAKDOWN (STUDIOBINDER BREAKDOWN SHEET)   -->
+    <!-- ========================================================= -->
+    <div id="view-breakdown" class="hidden flex-1 flex overflow-hidden select-text">
+      <!-- Left: Scene List & 1/8th Page Summary -->
+      <aside class="w-72 liquid-glass-subtle border-r border-white/80 flex flex-col p-4 overflow-y-auto space-y-4">
+        <div class="flex items-center justify-between">
+          <div>
+            <h3 class="text-xs font-bold uppercase tracking-wider text-slate-800">Scenes Breakdown</h3>
+            <p class="text-[11px] text-slate-500">Pilih scene & blok teks untuk tag elemen</p>
+          </div>
+          <button onclick="syncScriptToProduction(true)" class="px-2.5 py-1 rounded-lg bg-blue-600 text-white text-[11px] font-semibold hover:bg-blue-700 transition">
+            Re-Sync Script
+          </button>
+        </div>
+        <div id="bd-scenes-list" class="space-y-1.5 flex-1 overflow-y-auto"></div>
+      </aside>
+
+      <!-- Center: Read-Only Interactive Script Scene Viewer (Select text to tag) -->
+      <div class="flex-1 overflow-y-auto p-6 flex flex-col items-center space-y-4 bg-slate-100/60">
+        <div class="w-full max-w-[780px] liquid-glass rounded-2xl p-4 flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <span id="bd-active-scene-badge" class="px-2 py-0.5 rounded bg-blue-600 text-white text-xs font-bold">SCENE 1</span>
+            <span id="bd-active-scene-heading" class="ml-2 font-mono font-bold text-sm text-slate-900">INT. GEDUNG FAKULTAS - DAY</span>
+          </div>
+          <div class="flex items-center gap-3 text-xs">
+            <span class="px-2.5 py-1 rounded-lg bg-slate-100 font-mono font-bold text-slate-700">Length: <strong id="bd-active-scene-eighths">3/8 pgs</strong></span>
+            <span class="px-2.5 py-1 rounded-lg bg-amber-50 text-amber-800 font-semibold border border-amber-200">💡 Sorot/blok kata di naskah bawah untuk Tagging</span>
+          </div>
+        </div>
+
+        <!-- Tagging Bar (muncul untuk memilih kategori saat teks disorot atau tambah manual) -->
+        <div class="w-full max-w-[780px] liquid-glass rounded-2xl p-3 flex flex-wrap items-center gap-1.5" id="bd-category-palette"></div>
+
+        <!-- Scene Script Content Box -->
+        <div id="bd-scene-script-box" onmouseup="handleBreakdownTextSelection()" class="w-full max-w-[780px] bg-white rounded-xl shadow-md border border-slate-200 p-8 font-mono text-sm leading-relaxed space-y-3 select-text"></div>
+      </div>
+
+      <!-- Right: Breakdown Sheet Summary per Category -->
+      <aside class="w-80 liquid-glass-subtle border-l border-white/80 flex flex-col p-4 overflow-y-auto space-y-4">
+        <div class="flex items-center justify-between border-b border-slate-200 pb-2">
+          <div>
+            <h3 class="text-xs font-bold uppercase tracking-wider text-slate-800">Breakdown Sheet</h3>
+            <p class="text-[11px] text-slate-500">Elemen ter-tag di scene ini</p>
+          </div>
+          <button onclick="autoExtractSceneElements()" class="text-[11px] font-semibold text-indigo-600 hover:underline">Auto-Detect</button>
+        </div>
+        <!-- Manual Quick Add -->
+        <div class="flex gap-1.5">
+          <input id="bd-manual-item-input" type="text" placeholder="Tambah item manual..." class="flex-1 px-2.5 py-1.5 rounded-lg border border-slate-200 text-xs focus:outline-none" />
+          <select id="bd-manual-cat-select" class="px-2 py-1.5 rounded-lg border border-slate-200 text-xs bg-white"></select>
+          <button onclick="addManualBreakdownItem()" class="px-2.5 py-1.5 rounded-lg bg-slate-900 text-white text-xs font-semibold">+</button>
+        </div>
+        <div id="bd-elements-sheet" class="space-y-3 flex-1 overflow-y-auto"></div>
+      </aside>
+    </div>
+
+    <!-- ========================================================= -->
+    <!-- VIEW 4: VISUALIZE (SHOT LIST & STORYBOARD PER SCENE)      -->
+    <!-- ========================================================= -->
+    <div id="view-visualize" class="hidden flex-1 flex flex-col overflow-hidden p-6 overflow-y-auto space-y-6 select-text">
+      <div class="liquid-glass rounded-2xl p-4 flex flex-wrap items-center justify-between gap-4">
+        <div class="flex items-center gap-3">
+          <h2 class="text-lg font-bold text-slate-900">Shot List & Storyboard</h2>
+          <select id="vis-scene-select" onchange="changeVisualizeScene(this.value)" class="px-3 py-1.5 rounded-xl border border-slate-200 text-xs font-bold bg-white text-slate-800"></select>
+        </div>
+        <div class="flex items-center gap-2">
+          <button onclick="openAddShotModal()" class="px-3.5 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold flex items-center gap-1.5 shadow-sm">
+            + Tambah Shot
+          </button>
+        </div>
+      </div>
+
+      <!-- Add/Edit Shot Form Bar -->
+      <div class="liquid-glass rounded-2xl p-4 grid grid-cols-2 md:grid-cols-7 gap-2.5 items-end text-xs">
+        <div>
+          <label class="font-bold text-slate-500 block mb-1">Shot #</label>
+          <input id="shot-num-input" type="text" value="1A" class="w-full px-2.5 py-1.5 rounded-lg border border-slate-200 font-mono font-bold" />
+        </div>
+        <div>
+          <label class="font-bold text-slate-500 block mb-1">Shot Size</label>
+          <select id="shot-size-input" class="w-full px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white">
+            <option value="EWS">EWS (Extreme Wide)</option>
+            <option value="WS">WS (Wide Shot)</option>
+            <option value="MS" selected>MS (Medium Shot)</option>
+            <option value="MCU">MCU (Medium Close Up)</option>
+            <option value="CU">CU (Close Up)</option>
+            <option value="ECU">ECU (Extreme Close Up)</option>
+          </select>
+        </div>
+        <div>
+          <label class="font-bold text-slate-500 block mb-1">Camera Angle</label>
+          <select id="shot-angle-input" class="w-full px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white">
+            <option value="Eye Level" selected>Eye Level</option>
+            <option value="Low Angle">Low Angle</option>
+            <option value="High Angle">High Angle</option>
+            <option value="Overhead / Bird Eye">Overhead</option>
+            <option value="Dutch Angle">Dutch Angle</option>
+            <option value="OTS">Over The Shoulder</option>
+          </select>
+        </div>
+        <div>
+          <label class="font-bold text-slate-500 block mb-1">Movement</label>
+          <select id="shot-move-input" class="w-full px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white">
+            <option value="Static / Tripod" selected>Static / Tripod</option>
+            <option value="Gimbal / Steadicam">Gimbal / Steadicam</option>
+            <option value="Handheld">Handheld</option>
+            <option value="Dolly In / Push">Dolly In / Push</option>
+            <option value="Dolly Out / Pull">Dolly Out / Pull</option>
+            <option value="Pan / Tilt">Pan / Tilt</option>
+            <option value="Tracking / Crab">Tracking / Crab</option>
+          </select>
+        </div>
+        <div>
+          <label class="font-bold text-slate-500 block mb-1">Lens & Est. Dur</label>
+          <input id="shot-lens-input" type="text" placeholder="35mm | 15m" value="35mm | 15m" class="w-full px-2.5 py-1.5 rounded-lg border border-slate-200" />
+        </div>
+        <div>
+          <label class="font-bold text-slate-500 block mb-1">Deskripsi Visual / Action</label>
+          <input id="shot-desc-input" type="text" placeholder="Subjek berjalan ke arah kamera..." class="w-full px-2.5 py-1.5 rounded-lg border border-slate-200" />
+        </div>
+        <div>
+          <button onclick="addShotToActiveScene()" class="w-full py-1.5 px-3 rounded-lg bg-slate-900 hover:bg-slate-800 text-white font-semibold">Simpan Shot</button>
+        </div>
+      </div>
+
+      <!-- Shot Table & Storyboard Cards -->
+      <div id="vis-shots-container" class="space-y-3"></div>
+    </div>
+
+    <!-- ========================================================= -->
+    <!-- VIEW 5: PLAN (STUDIOBINDER STRIPBOARD & SHOOTING SCHEDULE)-->
+    <!-- ========================================================= -->
+    <div id="view-plan" class="hidden flex-1 flex flex-col overflow-hidden p-6 overflow-y-auto space-y-5 select-text">
+      <div class="liquid-glass rounded-2xl p-4 flex flex-wrap items-center justify-between gap-4">
+        <div>
+          <h2 class="text-lg font-bold text-slate-900">Production Stripboard & Shooting Schedule</h2>
+          <p class="text-xs text-slate-500">Standar Warna Industri DGA: Putih (INT/DAY), Kuning (EXT/DAY), Biru (INT/NIGHT), Hijau (EXT/NIGHT)</p>
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+          <button onclick="sortStripboardBy('scene')" class="liquid-pill px-3 py-1.5 rounded-xl text-xs font-semibold text-slate-700">Urut No. Scene</button>
+          <button onclick="sortStripboardBy('location')" class="liquid-pill px-3 py-1.5 rounded-xl text-xs font-semibold text-blue-600">Group by Lokasi (Efisiensi)</button>
+          <button onclick="sortStripboardBy('intext')" class="liquid-pill px-3 py-1.5 rounded-xl text-xs font-semibold text-amber-700">Group by INT/EXT & Day/Night</button>
+          <button onclick="addShootingDayBreak()" class="px-3.5 py-1.5 rounded-xl bg-slate-900 text-white text-xs font-semibold">+ Day Break (Hari Syuting)</button>
+        </div>
+      </div>
+
+      <div id="stripboard-container" class="space-y-2.5 max-w-5xl mx-auto w-full"></div>
+    </div>
+
+    <!-- ========================================================= -->
+    <!-- VIEW 6: SHOOT (DAILY CALL SHEET & PRODUCTION SIDES)       -->
+    <!-- ========================================================= -->
+    <div id="view-shoot" class="hidden flex-1 flex flex-col overflow-hidden p-6 overflow-y-auto space-y-6 select-text">
+      <div class="no-print liquid-glass rounded-2xl p-4 flex flex-wrap items-center justify-between gap-4 max-w-5xl mx-auto w-full">
+        <div class="flex items-center gap-3">
+          <h2 class="text-lg font-bold text-slate-900">Daily Call Sheet & Sides Generator</h2>
+          <select id="cs-day-select" onchange="renderShootView()" class="px-3 py-1.5 rounded-xl border border-slate-200 text-xs font-bold bg-white"></select>
+        </div>
+        <div class="flex items-center gap-2">
+          <input id="cs-date-input" type="date" onchange="updateCallSheetMeta()" class="px-2.5 py-1.5 rounded-lg border border-slate-200 text-xs bg-white" />
+          <input id="cs-calltime-input" type="time" value="06:00" onchange="updateCallSheetMeta()" class="px-2.5 py-1.5 rounded-lg border border-slate-200 text-xs bg-white" title="General Crew Call" />
+          <button onclick="window.print()" class="px-4 py-1.5 rounded-xl bg-blue-600 text-white text-xs font-semibold">Print Call Sheet / PDF</button>
+        </div>
+      </div>
+
+      <!-- Call Sheet Document -->
+      <div id="callsheet-sheet" class="bg-white rounded-2xl shadow-lg border border-slate-200 p-8 max-w-5xl mx-auto w-full space-y-6 text-xs"></div>
+    </div>
+
   </div>
 
   <!-- Toast Notification -->
@@ -1538,11 +1716,772 @@
     }
 
     function syncToProject() {
+      saveStateFromDOM();
+      syncScriptToProduction(false);
       const draft = getActiveDraft();
       draft.synced = true;
       document.getElementById('unsynced-banner').classList.add('hidden');
-      saveStateFromDOM();
-      showToast(`"${draft.title}" (${draft.version}) berhasil di-sync ke project!`);
+      saveStateToStorage();
+      showToast(`"${draft.title}" (${draft.version}) berhasil di-sync ke Breakdown, Stripboard & Call Sheet!`);
+    }
+
+    // ==========================================================
+    // STUDIOBINDER PRE-PRODUCTION ENGINE (BREAKDOWN, SHOTLIST, STRIPBOARD, CALL SHEET)
+    // ==========================================================
+    const SB_CATEGORIES = [
+      { id: 'cast', label: 'Cast (Pemeran)', color: '#ef4444', bg: '#fee2e2' },
+      { id: 'extras', label: 'Extras (Figuran)', color: '#eab308', bg: '#fef9c3' },
+      { id: 'props', label: 'Props (Properti)', color: '#2563eb', bg: '#dbeafe' },
+      { id: 'set_dressing', label: 'Set Dressing', color: '#7c3aed', bg: '#ede9fe' },
+      { id: 'wardrobe', label: 'Wardrobe (Kostum)', color: '#ea580c', bg: '#ffedd5' },
+      { id: 'makeup', label: 'Makeup & Hair', color: '#db2777', bg: '#fce7f3' },
+      { id: 'vehicles', label: 'Vehicles (Kendaraan)', color: '#059669', bg: '#d1fae5' },
+      { id: 'sfx_vfx', label: 'SFX / VFX', color: '#0891b2', bg: '#cffafe' },
+      { id: 'sound', label: 'Sound / Music', color: '#92400e', bg: '#fef3c7' },
+      { id: 'camera_lighting', label: 'Special Equipment', color: '#475569', bg: '#f1f5f9' }
+    ];
+
+    let activeBreakdownSceneIdx = 0;
+    let activeVisualizeSceneIdx = 0;
+    let pendingSelectionText = '';
+
+    // Kalkulasi 1/8th Page Standar DGA dari blok scene
+    function calculateEighths(sceneBlocks) {
+      let totalLines = 1; // Scene heading = 1 line
+      sceneBlocks.forEach(b => {
+        const charsPerLine = b.type === 'dialogue' ? 35 : 58;
+        const lines = Math.max(1, Math.ceil((b.text || '').length / charsPerLine));
+        totalLines += lines;
+      });
+      // 1 halaman = 56 baris -> 1/8 halaman = 7 baris
+      return Math.max(1, Math.round(totalLines / 7));
+    }
+
+    function formatEighths(eighths) {
+      const whole = Math.floor(eighths / 8);
+      const rem = eighths % 8;
+      if (whole > 0 && rem > 0) return `${whole} ${rem}/8`;
+      if (whole > 0 && rem === 0) return `${whole}`;
+      return `${rem}/8`;
+    }
+
+    function parseSceneHeadingMeta(headingText) {
+      const upper = (headingText || '').toUpperCase().trim();
+      let intExt = 'INT';
+      if (upper.startsWith('EXT.') || upper.startsWith('INT./EXT.') || upper.startsWith('I/E.')) {
+        intExt = upper.startsWith('EXT.') ? 'EXT' : 'I/E';
+      }
+      let dayNight = 'DAY';
+      if (/(NIGHT|MALAM|EVENING|DUSK)/.test(upper)) {
+        dayNight = 'NIGHT';
+      }
+      const pureLoc = extractPureLocationFromSceneHeading(upper) || upper.replace(/^(INT\.|EXT\.|I\/E\.)\s*/i, '') || 'UNKNOWN LOCATION';
+      return { intExt, dayNight, location: pureLoc };
+    }
+
+    // Parse blocks naskah menjadi daftar Scene terstruktur + Sinkronisasi ke Project
+    function syncScriptToProduction(showNotification = false) {
+      const proj = getActiveProject();
+      const draft = getActiveDraft();
+      if (!proj || !draft) return;
+
+      if (!proj.production) {
+        proj.production = {
+          scenes: [],
+          stripOrder: [], // Berisi { type: 'scene', sceneNum: 1 } atau { type: 'daybreak', day: 1, date: '', callTime: '06:00' }
+          callSheetMeta: { date: new Date().toISOString().slice(0, 10), callTime: '06:00' }
+        };
+      }
+
+      const rawScenes = [];
+      let currentScene = null;
+
+      draft.blocks.forEach(b => {
+        if (b.type === 'scene') {
+          if (currentScene) rawScenes.push(currentScene);
+          currentScene = {
+            heading: b.text || 'INT. UNTITLED SCENE - DAY',
+            blocks: []
+          };
+        } else {
+          if (!currentScene) {
+            currentScene = { heading: 'INT. OPENING SCENE - DAY', blocks: [] };
+          }
+          currentScene.blocks.push(b);
+        }
+      });
+      if (currentScene) rawScenes.push(currentScene);
+
+      const oldScenesMap = {};
+      (proj.production.scenes || []).forEach(s => {
+        oldScenesMap[s.sceneNumber] = s;
+      });
+
+      proj.production.scenes = rawScenes.map((rs, idx) => {
+        const sceneNum = idx + 1;
+        const prev = oldScenesMap[sceneNum] || {};
+        const meta = parseSceneHeadingMeta(rs.heading);
+        const eighths = calculateEighths(rs.blocks);
+
+        // Auto-extract Cast dari karakter dialog & Insert sebagai Props awal jika belum ada breakdown
+        const elements = prev.elements ? JSON.parse(JSON.stringify(prev.elements)) : {};
+        SB_CATEGORIES.forEach(c => { if (!Array.isArray(elements[c.id])) elements[c.id] = []; });
+
+        rs.blocks.forEach(b => {
+          if (b.type === 'character') {
+            const cleanChar = b.text.toUpperCase().replace(/\s*\(.*?\)\s*$/, '').trim();
+            if (cleanChar && !elements.cast.includes(cleanChar)) {
+              elements.cast.push(cleanChar);
+            }
+          } else if (b.type === 'insert') {
+            const cleanIns = b.text.replace(/^INSERT\s*[-–:]\s*/i, '').trim();
+            if (cleanIns && !elements.props.includes(cleanIns)) {
+              elements.props.push(cleanIns);
+            }
+          }
+        });
+
+        const synopsis = rs.blocks.find(b => b.type === 'action')?.text || '';
+
+        return {
+          sceneNumber: sceneNum,
+          heading: rs.heading,
+          intExt: meta.intExt,
+          dayNight: meta.dayNight,
+          location: meta.location,
+          eighths: eighths,
+          synopsis: synopsis.slice(0, 140),
+          blocks: rs.blocks,
+          elements: elements,
+          shots: Array.isArray(prev.shots) ? prev.shots : []
+        };
+      });
+
+      // Update Stripboard Order: pertahankan urutan & daybreak yang sudah ada, tambahkan scene baru
+      const existingSceneNums = new Set();
+      const cleanedOrder = (proj.production.stripOrder || []).filter(item => {
+        if (item.type === 'daybreak') return true;
+        const exists = proj.production.scenes.some(s => s.sceneNumber === item.sceneNumber);
+        if (exists) existingSceneNums.add(item.sceneNumber);
+        return exists;
+      });
+
+      proj.production.scenes.forEach(s => {
+        if (!existingSceneNums.has(s.sceneNumber)) {
+          cleanedOrder.push({ type: 'scene', sceneNumber: s.sceneNumber });
+        }
+      });
+
+      // Pastikan minimal ada Day 1 di paling akhir atau awal jika belum ada daybreak
+      if (!cleanedOrder.some(i => i.type === 'daybreak')) {
+        cleanedOrder.push({ type: 'daybreak', id: 'db_1', dayNumber: 1 });
+      }
+
+      proj.production.stripOrder = cleanedOrder;
+      recalculateDayBreakNumbers(proj);
+      saveStateToStorage();
+
+      if (showNotification) {
+        showToast('Naskah berhasil disinkronisasi ulang ke Breakdown & Stripboard!');
+        if (state.currentView === 'breakdown') renderBreakdownView();
+      }
+    }
+
+    function recalculateDayBreakNumbers(proj) {
+      let dayCount = 1;
+      proj.production.stripOrder.forEach(item => {
+        if (item.type === 'daybreak') {
+          item.dayNumber = dayCount++;
+        }
+      });
+    }
+
+    // ==========================================================
+    // 1. BREAKDOWN VIEW LOGIC
+    // ==========================================================
+    function renderBreakdownView() {
+      syncScriptToProduction(false);
+      const proj = getActiveProject();
+      const scenes = proj.production?.scenes || [];
+      if (activeBreakdownSceneIdx >= scenes.length) activeBreakdownSceneIdx = 0;
+
+      // Render Left Scene List
+      const listEl = document.getElementById('bd-scenes-list');
+      listEl.innerHTML = scenes.map((s, idx) => `
+        <div onclick="selectBreakdownScene(${idx})"
+          class="p-2.5 rounded-xl cursor-pointer transition border ${idx === activeBreakdownSceneIdx ? 'bg-blue-600 text-white border-blue-600 shadow-sm' : 'bg-white/80 hover:bg-white border-slate-200/80 text-slate-800'}">
+          <div class="flex items-center justify-between text-[11px] font-bold">
+            <span>SCENE ${s.sceneNumber} (${s.intExt}/${s.dayNight})</span>
+            <span class="font-mono px-1.5 py-0.2 rounded ${idx === activeBreakdownSceneIdx ? 'bg-blue-700 text-white' : 'bg-slate-100 text-slate-700'}">${formatEighths(s.eighths)} pgs</span>
+          </div>
+          <div class="text-xs font-mono truncate mt-1 ${idx === activeBreakdownSceneIdx ? 'text-blue-100' : 'text-slate-600'}">${escapeHtml(s.location)}</div>
+        </div>
+      `).join('');
+
+      // Populate Category Select & Palette
+      const catSelect = document.getElementById('bd-manual-cat-select');
+      if (catSelect && catSelect.options.length === 0) {
+        catSelect.innerHTML = SB_CATEGORIES.map(c => `<option value="${c.id}">${c.label}</option>`).join('');
+      }
+
+      const paletteEl = document.getElementById('bd-category-palette');
+      paletteEl.innerHTML = `<span class="text-[11px] font-bold text-slate-500 mr-1">Tag Teks Terpilih ke:</span>` +
+        SB_CATEGORIES.map(c => `
+          <button onclick="tagSelectedTextToCategory('${c.id}')"
+            style="background:${c.bg}; color:${c.color}; border:1px solid ${c.color}40"
+            class="px-2.5 py-1 rounded-lg text-[11px] font-bold hover:scale-105 transition">
+            + ${c.label.split(' ')[0]}
+          </button>
+        `).join('');
+
+      const activeScene = scenes[activeBreakdownSceneIdx];
+      if (!activeScene) return;
+
+      document.getElementById('bd-active-scene-badge').textContent = `SCENE ${activeScene.sceneNumber}`;
+      document.getElementById('bd-active-scene-heading').textContent = activeScene.heading;
+      document.getElementById('bd-active-scene-eighths').textContent = `${formatEighths(activeScene.eighths)} pgs`;
+
+      // Render Script Box with highlighted tagged words
+      const boxEl = document.getElementById('bd-scene-script-box');
+      let html = `<div class="font-bold uppercase bg-slate-100 px-3 py-1.5 rounded text-slate-900 mb-4">${escapeHtml(activeScene.heading)}</div>`;
+
+      activeScene.blocks.forEach(b => {
+        let contentHtml = escapeHtml(b.text);
+        // Highlight setiap item yang sudah di-tag
+        SB_CATEGORIES.forEach(cat => {
+          const items = activeScene.elements[cat.id] || [];
+          items.forEach(itemText => {
+            if (!itemText) return;
+            const escapedItem = itemText.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+            const regex = new RegExp(`(${escapedItem})`, 'gi');
+            contentHtml = contentHtml.replace(regex, `<span class="sb-tag-mark" style="background:${cat.bg}; color:${cat.color}" title="${cat.label}">$1</span>`);
+          });
+        });
+
+        if (b.type === 'character') {
+          html += `<div class="font-bold uppercase ml-40 mt-3 text-slate-900">${contentHtml}</div>`;
+        } else if (b.type === 'parenthetical') {
+          html += `<div class="italic ml-32 text-slate-600">${contentHtml}</div>`;
+        } else if (b.type === 'dialogue') {
+          html += `<div class="ml-20 mr-20 mb-2 text-slate-800">${contentHtml}</div>`;
+        } else {
+          html += `<div class="mb-2 text-slate-800">${contentHtml}</div>`;
+        }
+      });
+      boxEl.innerHTML = html;
+
+      // Render Right Breakdown Sheet
+      const sheetEl = document.getElementById('bd-elements-sheet');
+      sheetEl.innerHTML = SB_CATEGORIES.map(cat => {
+        const items = activeScene.elements[cat.id] || [];
+        return `
+          <div class="bg-white/90 rounded-xl p-2.5 border border-slate-200/80">
+            <div class="flex items-center justify-between text-[11px] font-bold mb-1.5" style="color:${cat.color}">
+              <span>${cat.label}</span>
+              <span class="px-1.5 py-0.2 rounded-full text-[10px]" style="background:${cat.bg}">${items.length}</span>
+            </div>
+            <div class="flex flex-wrap gap-1">
+              ${items.length > 0 ? items.map((it, i) => `
+                <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-semibold" style="background:${cat.bg}; color:${cat.color}">
+                  ${escapeHtml(it)}
+                  <button onclick="removeBreakdownItem('${cat.id}', ${i})" class="hover:opacity-70 font-bold">×</button>
+                </span>
+              `).join('') : `<span class="text-[10px] text-slate-400 italic">Kosong</span>`}
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function selectBreakdownScene(idx) {
+      activeBreakdownSceneIdx = idx;
+      renderBreakdownView();
+    }
+
+    function handleBreakdownTextSelection() {
+      const sel = window.getSelection();
+      const txt = (sel ? sel.toString() : '').trim();
+      if (txt.length >= 2 && txt.length <= 60) {
+        pendingSelectionText = txt;
+      }
+    }
+
+    function tagSelectedTextToCategory(catId) {
+      const sel = window.getSelection();
+      const currentSel = (sel ? sel.toString() : '').trim() || pendingSelectionText;
+      if (!currentSel) {
+        showToast('Sorot/blok kata pada teks scene terlebih dahulu, lalu klik tombol kategori!');
+        return;
+      }
+      const proj = getActiveProject();
+      const scene = proj.production?.scenes?.[activeBreakdownSceneIdx];
+      if (!scene) return;
+
+      const formatted = currentSel.toUpperCase();
+      if (!scene.elements[catId].includes(formatted)) {
+        scene.elements[catId].push(formatted);
+        saveStateToStorage();
+      }
+      pendingSelectionText = '';
+      if (sel) sel.removeAllRanges();
+      renderBreakdownView();
+      showToast(`"${formatted}" ditambahkan ke Breakdown!`);
+    }
+
+    function addManualBreakdownItem() {
+      const input = document.getElementById('bd-manual-item-input');
+      const catId = document.getElementById('bd-manual-cat-select').value;
+      const val = (input.value || '').trim().toUpperCase();
+      if (!val) return;
+
+      const proj = getActiveProject();
+      const scene = proj.production?.scenes?.[activeBreakdownSceneIdx];
+      if (!scene) return;
+
+      if (!scene.elements[catId].includes(val)) {
+        scene.elements[catId].push(val);
+        saveStateToStorage();
+      }
+      input.value = '';
+      renderBreakdownView();
+    }
+
+    function removeBreakdownItem(catId, itemIdx) {
+      const proj = getActiveProject();
+      const scene = proj.production?.scenes?.[activeBreakdownSceneIdx];
+      if (!scene) return;
+      scene.elements[catId].splice(itemIdx, 1);
+      saveStateToStorage();
+      renderBreakdownView();
+    }
+
+    function autoExtractSceneElements() {
+      const proj = getActiveProject();
+      const scene = proj.production?.scenes?.[activeBreakdownSceneIdx];
+      if (!scene) return;
+
+      // Deteksi otomatis kata berhuruf kapital di baris Action sebagai kandidat Karakter/Props
+      scene.blocks.forEach(b => {
+        if (b.type === 'action') {
+          const matches = b.text.match(/\b[A-Z]{3,}(?:\s+[A-Z]{2,})*\b/g) || [];
+          matches.forEach(m => {
+            if (!scene.elements.cast.includes(m) && !scene.elements.props.includes(m)) {
+              scene.elements.props.push(m);
+            }
+          });
+        }
+      });
+      saveStateToStorage();
+      renderBreakdownView();
+      showToast('Auto-Detect elemen kapital dari Action selesai!');
+    }
+
+    // ==========================================================
+    // 2. VISUALIZE VIEW (SHOT LIST & STORYBOARD) LOGIC
+    // ==========================================================
+    function renderVisualizeView() {
+      syncScriptToProduction(false);
+      const proj = getActiveProject();
+      const scenes = proj.production?.scenes || [];
+      if (activeVisualizeSceneIdx >= scenes.length) activeVisualizeSceneIdx = 0;
+
+      const selEl = document.getElementById('vis-scene-select');
+      selEl.innerHTML = scenes.map((s, idx) => `
+        <option value="${idx}" ${idx === activeVisualizeSceneIdx ? 'selected' : ''}>
+          Scene ${s.sceneNumber}: ${escapeHtml(s.heading)} (${formatEighths(s.eighths)} pgs)
+        </option>
+      `).join('');
+
+      const activeScene = scenes[activeVisualizeSceneIdx];
+      const container = document.getElementById('vis-shots-container');
+      if (!activeScene) {
+        container.innerHTML = '<div class="text-xs text-slate-500">Belum ada scene.</div>';
+        return;
+      }
+
+      // Suggest next shot number (e.g. 1A, 1B, 1C)
+      const nextLetter = String.fromCharCode(65 + (activeScene.shots?.length || 0));
+      document.getElementById('shot-num-input').value = `${activeScene.sceneNumber}${nextLetter}`;
+
+      if (!activeScene.shots || activeScene.shots.length === 0) {
+        container.innerHTML = `
+          <div class="liquid-glass rounded-2xl p-8 text-center text-xs text-slate-500">
+            Belum ada Shot di Scene ${activeScene.sceneNumber}. Gunakan form di atas untuk menambahkan Shot List & Storyboard.
+          </div>
+        `;
+        return;
+      }
+
+      container.innerHTML = activeScene.shots.map((sh, idx) => `
+        <div class="liquid-glass rounded-2xl p-4 flex flex-col md:flex-row items-start md:items-center justify-between gap-4 border border-white">
+          <div class="flex items-center gap-4">
+            <div class="w-24 h-16 rounded-xl bg-slate-900 text-white flex flex-col items-center justify-center font-mono">
+              <span class="text-sm font-bold text-blue-400">${escapeHtml(sh.shotNum)}</span>
+              <span class="text-[10px] uppercase tracking-wider">${escapeHtml(sh.size)}</span>
+            </div>
+            <div>
+              <div class="flex flex-wrap items-center gap-2">
+                <span class="px-2 py-0.5 rounded bg-blue-100 text-blue-800 text-[11px] font-bold">${escapeHtml(sh.size)}</span>
+                <span class="px-2 py-0.5 rounded bg-indigo-100 text-indigo-800 text-[11px] font-semibold">${escapeHtml(sh.angle)}</span>
+                <span class="px-2 py-0.5 rounded bg-emerald-100 text-emerald-800 text-[11px] font-semibold">${escapeHtml(sh.movement)}</span>
+                <span class="px-2 py-0.5 rounded bg-slate-100 text-slate-700 text-[11px] font-mono">${escapeHtml(sh.lens)}</span>
+              </div>
+              <p class="text-xs text-slate-800 font-medium mt-1.5">${escapeHtml(sh.desc || 'Tanpa deskripsi')}</p>
+            </div>
+          </div>
+          <div class="flex items-center gap-1.5">
+            <button onclick="moveShotInScene(${idx}, -1)" class="px-2 py-1 rounded bg-slate-100 hover:bg-slate-200 text-xs">↑</button>
+            <button onclick="moveShotInScene(${idx}, 1)" class="px-2 py-1 rounded bg-slate-100 hover:bg-slate-200 text-xs">↓</button>
+            <button onclick="deleteShotInScene(${idx})" class="px-2.5 py-1 rounded bg-rose-50 text-rose-600 hover:bg-rose-100 text-xs font-semibold">Hapus</button>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    function changeVisualizeScene(idx) {
+      activeVisualizeSceneIdx = parseInt(idx, 10) || 0;
+      renderVisualizeView();
+    }
+
+    function openAddShotModal() {
+      document.getElementById('shot-desc-input').focus();
+    }
+
+    function addShotToActiveScene() {
+      const proj = getActiveProject();
+      const scene = proj.production?.scenes?.[activeVisualizeSceneIdx];
+      if (!scene) return;
+
+      const shotNum = document.getElementById('shot-num-input').value.trim() || `${scene.sceneNumber}A`;
+      const size = document.getElementById('shot-size-input').value;
+      const angle = document.getElementById('shot-angle-input').value;
+      const movement = document.getElementById('shot-move-input').value;
+      const lens = document.getElementById('shot-lens-input').value.trim();
+      const desc = document.getElementById('shot-desc-input').value.trim();
+
+      scene.shots.push({ shotNum, size, angle, movement, lens, desc });
+      document.getElementById('shot-desc-input').value = '';
+      saveStateToStorage();
+      renderVisualizeView();
+      showToast(`Shot ${shotNum} ditambahkan ke Scene ${scene.sceneNumber}`);
+    }
+
+    function moveShotInScene(idx, dir) {
+      const proj = getActiveProject();
+      const shots = proj.production?.scenes?.[activeVisualizeSceneIdx]?.shots;
+      if (!shots) return;
+      const target = idx + dir;
+      if (target < 0 || target >= shots.length) return;
+      const temp = shots[idx];
+      shots[idx] = shots[target];
+      shots[target] = temp;
+      saveStateToStorage();
+      renderVisualizeView();
+    }
+
+    function deleteShotInScene(idx) {
+      const proj = getActiveProject();
+      const shots = proj.production?.scenes?.[activeVisualizeSceneIdx]?.shots;
+      if (!shots) return;
+      shots.splice(idx, 1);
+      saveStateToStorage();
+      renderVisualizeView();
+    }
+
+    // ==========================================================
+    // 3. PLAN VIEW (STRIPBOARD & DGA SCHEDULING) LOGIC
+    // ==========================================================
+    function getStripBannerClass(intExt, dayNight) {
+      const isExt = intExt === 'EXT' || intExt === 'I/E';
+      const isNight = dayNight === 'NIGHT';
+      if (!isExt && !isNight) return 'strip-INT-DAY';
+      if (isExt && !isNight) return 'strip-EXT-DAY';
+      if (!isExt && isNight) return 'strip-INT-NIGHT';
+      return 'strip-EXT-NIGHT';
+    }
+
+    function renderPlanView() {
+      syncScriptToProduction(false);
+      const proj = getActiveProject();
+      const scenesMap = {};
+      (proj.production?.scenes || []).forEach(s => { scenesMap[s.sceneNumber] = s; });
+
+      const order = proj.production?.stripOrder || [];
+      const container = document.getElementById('stripboard-container');
+
+      let runningEighths = 0;
+      let runningScenesCount = 0;
+      let html = '';
+
+      order.forEach((item, idx) => {
+        if (item.type === 'daybreak') {
+          html += `
+            <div class="strip-DAYBREAK rounded-xl px-5 py-3 flex items-center justify-between shadow-md my-4">
+              <div class="flex items-center gap-3">
+                <span class="px-2.5 py-0.5 rounded bg-blue-600 text-white text-xs font-bold">END OF DAY ${item.dayNumber}</span>
+                <span class="text-xs font-mono text-slate-300">Total Scenes: <strong>${runningScenesCount}</strong> • Total Pages: <strong>${formatEighths(runningEighths)} pgs</strong></span>
+              </div>
+              <div class="flex items-center gap-1.5">
+                <button onclick="moveStripItem(${idx}, -1)" class="px-2 py-0.5 rounded bg-slate-700 hover:bg-slate-600 text-xs">↑</button>
+                <button onclick="moveStripItem(${idx}, 1)" class="px-2 py-0.5 rounded bg-slate-700 hover:bg-slate-600 text-xs">↓</button>
+                <button onclick="removeStripDayBreak(${idx})" class="px-2 py-0.5 rounded bg-rose-600 hover:bg-rose-500 text-xs">Hapus Break</button>
+              </div>
+            </div>
+          `;
+          runningEighths = 0;
+          runningScenesCount = 0;
+        } else {
+          const s = scenesMap[item.sceneNumber];
+          if (!s) return;
+          runningEighths += s.eighths;
+          runningScenesCount++;
+          const stripClass = getStripBannerClass(s.intExt, s.dayNight);
+          const castList = (s.elements?.cast || []).join(', ') || '-';
+          html += `
+            <div class="${stripClass} rounded-xl px-4 py-3 shadow-sm border border-slate-200/80 flex flex-col md:flex-row items-start md:items-center justify-between gap-3">
+              <div class="flex items-center gap-4 flex-1">
+                <div class="w-12 text-center font-mono font-bold text-sm">#${s.sceneNumber}</div>
+                <div class="w-20 text-center font-mono text-xs font-bold px-2 py-0.5 rounded bg-black/5">${s.intExt} / ${s.dayNight}</div>
+                <div class="flex-1">
+                  <div class="font-bold text-sm uppercase tracking-wide">${escapeHtml(s.location)}</div>
+                  <div class="text-[11px] opacity-80 line-clamp-1">${escapeHtml(s.synopsis || s.heading)}</div>
+                </div>
+              </div>
+              <div class="flex items-center gap-4 text-xs">
+                <div class="text-right">
+                  <div class="font-bold">Cast: <span class="font-normal">${escapeHtml(castList)}</span></div>
+                  <div class="text-[11px] opacity-75">Shots: ${s.shots?.length || 0} • Props: ${s.elements?.props?.length || 0}</div>
+                </div>
+                <div class="w-16 text-center font-mono font-bold bg-black/5 py-1 rounded">${formatEighths(s.eighths)} pgs</div>
+                <div class="flex items-center gap-1">
+                  <button onclick="moveStripItem(${idx}, -1)" title="Geser Naik" class="px-2 py-1 rounded bg-black/10 hover:bg-black/20 font-bold">↑</button>
+                  <button onclick="moveStripItem(${idx}, 1)" title="Geser Turun" class="px-2 py-1 rounded bg-black/10 hover:bg-black/20 font-bold">↓</button>
+                </div>
+              </div>
+            </div>
+          `;
+        }
+      });
+
+      container.innerHTML = html;
+    }
+
+    function moveStripItem(idx, dir) {
+      const proj = getActiveProject();
+      const order = proj.production?.stripOrder;
+      if (!order) return;
+      const target = idx + dir;
+      if (target < 0 || target >= order.length) return;
+      const temp = order[idx];
+      order[idx] = order[target];
+      order[target] = temp;
+      recalculateDayBreakNumbers(proj);
+      saveStateToStorage();
+      renderPlanView();
+    }
+
+    function addShootingDayBreak() {
+      const proj = getActiveProject();
+      proj.production.stripOrder.push({ type: 'daybreak', id: 'db_' + Date.now(), dayNumber: 1 });
+      recalculateDayBreakNumbers(proj);
+      saveStateToStorage();
+      renderPlanView();
+      showToast('Shooting Day Break baru ditambahkan!');
+    }
+
+    function removeStripDayBreak(idx) {
+      const proj = getActiveProject();
+      proj.production.stripOrder.splice(idx, 1);
+      recalculateDayBreakNumbers(proj);
+      saveStateToStorage();
+      renderPlanView();
+    }
+
+    function sortStripboardBy(criteria) {
+      const proj = getActiveProject();
+      const scenesMap = {};
+      (proj.production?.scenes || []).forEach(s => { scenesMap[s.sceneNumber] = s; });
+
+      const onlyScenes = proj.production.stripOrder.filter(i => i.type === 'scene');
+      const dayBreaks = proj.production.stripOrder.filter(i => i.type === 'daybreak');
+
+      onlyScenes.sort((a, b) => {
+        const sa = scenesMap[a.sceneNumber];
+        const sb = scenesMap[b.sceneNumber];
+        if (!sa || !sb) return 0;
+        if (criteria === 'scene') return sa.sceneNumber - sb.sceneNumber;
+        if (criteria === 'location') return sa.location.localeCompare(sb.location) || sa.sceneNumber - sb.sceneNumber;
+        if (criteria === 'intext') return (sa.intExt + sa.dayNight).localeCompare(sb.intExt + sb.dayNight) || sa.sceneNumber - sb.sceneNumber;
+        return 0;
+      });
+
+      proj.production.stripOrder = [...onlyScenes, ...dayBreaks];
+      recalculateDayBreakNumbers(proj);
+      saveStateToStorage();
+      renderPlanView();
+      showToast(`Stripboard diurutkan berdasarkan ${criteria.toUpperCase()}!`);
+    }
+
+    // ==========================================================
+    // 4. SHOOT VIEW (DAILY CALL SHEET & SIDES GENERATOR) LOGIC
+    // ==========================================================
+    function getShootingDaysBuckets() {
+      const proj = getActiveProject();
+      const scenesMap = {};
+      (proj.production?.scenes || []).forEach(s => { scenesMap[s.sceneNumber] = s; });
+
+      const buckets = [];
+      let currentBucket = [];
+      let dayNum = 1;
+
+      (proj.production?.stripOrder || []).forEach(item => {
+        if (item.type === 'daybreak') {
+          buckets.push({ dayNumber: dayNum++, scenes: currentBucket });
+          currentBucket = [];
+        } else if (scenesMap[item.sceneNumber]) {
+          currentBucket.push(scenesMap[item.sceneNumber]);
+        }
+      });
+      if (currentBucket.length > 0 || buckets.length === 0) {
+        buckets.push({ dayNumber: dayNum, scenes: currentBucket });
+      }
+      return buckets;
+    }
+
+    function updateCallSheetMeta() {
+      const proj = getActiveProject();
+      if (!proj.production) return;
+      proj.production.callSheetMeta = {
+        date: document.getElementById('cs-date-input').value,
+        callTime: document.getElementById('cs-calltime-input').value
+      };
+      saveStateToStorage();
+      renderShootView(true);
+    }
+
+    function renderShootView(skipSelectRebuild = false) {
+      syncScriptToProduction(false);
+      const proj = getActiveProject();
+      const draft = getActiveDraft();
+      const buckets = getShootingDaysBuckets();
+
+      const selEl = document.getElementById('cs-day-select');
+      const currentSelectedDay = parseInt(selEl.value, 10) || 1;
+      if (!skipSelectRebuild) {
+        selEl.innerHTML = buckets.map(b => `<option value="${b.dayNumber}" ${b.dayNumber === currentSelectedDay ? 'selected' : ''}>Shooting Day ${b.dayNumber} (${b.scenes.length} Scenes)</option>`).join('');
+      }
+
+      const meta = proj.production?.callSheetMeta || { date: new Date().toISOString().slice(0, 10), callTime: '06:00' };
+      document.getElementById('cs-date-input').value = meta.date;
+      document.getElementById('cs-calltime-input').value = meta.callTime;
+
+      const activeDayNum = parseInt(selEl.value, 10) || 1;
+      const activeBucket = buckets.find(b => b.dayNumber === activeDayNum) || buckets[0];
+
+      // Aggregate Cast, Props, Wardrobe, Equipment for this shooting day
+      const dayCast = new Map();
+      const dayDeptNotes = {};
+      SB_CATEGORIES.forEach(c => { dayDeptNotes[c.id] = new Set(); });
+      let totalEighths = 0;
+
+      activeBucket.scenes.forEach(s => {
+        totalEighths += s.eighths;
+        (s.elements?.cast || []).forEach(c => {
+          if (!dayCast.has(c)) dayCast.set(c, []);
+          dayCast.get(c).push(s.sceneNumber);
+        });
+        SB_CATEGORIES.forEach(cat => {
+          (s.elements?.[cat.id] || []).forEach(item => dayDeptNotes[cat.id].add(item));
+        });
+      });
+
+      const sheetEl = document.getElementById('callsheet-sheet');
+      sheetEl.innerHTML = `
+        <!-- Call Sheet Header -->
+        <div class="border-b-2 border-slate-900 pb-4 flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
+          <div>
+            <div class="text-[10px] font-bold uppercase tracking-widest text-blue-600">APHI STUDIO PRODUCTION — DAILY CALL SHEET</div>
+            <h1 class="text-2xl font-black uppercase text-slate-900">${escapeHtml(proj.name)}</h1>
+            <p class="text-xs text-slate-600">Script: <strong>${escapeHtml(draft.title)} (${draft.version})</strong> • Director: <strong>${escapeHtml(draft.author)}</strong></p>
+          </div>
+          <div class="bg-slate-900 text-white px-5 py-3 rounded-xl text-right">
+            <div class="text-xs uppercase font-bold text-blue-400">SHOOTING DAY ${activeBucket.dayNumber} OF ${buckets.length}</div>
+            <div class="text-lg font-mono font-bold">CREW CALL: ${escapeHtml(meta.callTime)}</div>
+            <div class="text-[11px] text-slate-300">Date: ${escapeHtml(meta.date)} • Total Pages: ${formatEighths(totalEighths)} pgs</div>
+          </div>
+        </div>
+
+        <!-- 1. Shooting Schedule Table -->
+        <div>
+          <h3 class="font-bold uppercase tracking-wider text-slate-900 bg-slate-100 px-3 py-1.5 rounded mb-2">1. Jadwal Scene Hari Ini (Shooting Schedule)</h3>
+          <table class="w-full border-collapse border border-slate-300 text-left">
+            <thead>
+              <tr class="bg-slate-800 text-white">
+                <th class="p-2 border border-slate-300 w-16">Scene</th>
+                <th class="p-2 border border-slate-300 w-24">I/E & D/N</th>
+                <th class="p-2 border border-slate-300">Lokasi & Sinopsis</th>
+                <th class="p-2 border border-slate-300">Cast</th>
+                <th class="p-2 border border-slate-300 w-20 text-center">Pages</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${activeBucket.scenes.map(s => `
+                <tr class="border-b border-slate-200">
+                  <td class="p-2 border border-slate-200 font-mono font-bold">#${s.sceneNumber}</td>
+                  <td class="p-2 border border-slate-200 font-mono font-bold">${s.intExt} / ${s.dayNight}</td>
+                  <td class="p-2 border border-slate-200">
+                    <div class="font-bold uppercase">${escapeHtml(s.location)}</div>
+                    <div class="text-[11px] text-slate-500">${escapeHtml(s.synopsis)}</div>
+                  </td>
+                  <td class="p-2 border border-slate-200">${escapeHtml((s.elements?.cast || []).join(', ') || '-')}</td>
+                  <td class="p-2 border border-slate-200 font-mono font-bold text-center">${formatEighths(s.eighths)}</td>
+                </tr>
+              `).join('') || `<tr><td colspan="5" class="p-4 text-center text-slate-400">Belum ada scene di hari ini.</td></tr>`}
+            </tbody>
+          </table>
+        </div>
+
+        <!-- 2. Talent / Cast Call -->
+        <div>
+          <h3 class="font-bold uppercase tracking-wider text-slate-900 bg-slate-100 px-3 py-1.5 rounded mb-2">2. Panggilan Pemeran (Cast & Talent Call)</h3>
+          <table class="w-full border-collapse border border-slate-300 text-left">
+            <thead>
+              <tr class="bg-slate-800 text-white">
+                <th class="p-2 border border-slate-300">Karakter (Character)</th>
+                <th class="p-2 border border-slate-300">Scenes</th>
+                <th class="p-2 border border-slate-300">Makeup / Wardrobe Call</th>
+                <th class="p-2 border border-slate-300">On-Set Call</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${Array.from(dayCast.entries()).map(([charName, scNums]) => `
+                <tr>
+                  <td class="p-2 border border-slate-200 font-bold">${escapeHtml(charName)}</td>
+                  <td class="p-2 border border-slate-200 font-mono">Scene ${scNums.join(', ')}</td>
+                  <td class="p-2 border border-slate-200 font-mono">${escapeHtml(meta.callTime)}</td>
+                  <td class="p-2 border border-slate-200 font-mono font-bold text-blue-700">Ready on Set</td>
+                </tr>
+              `).join('') || `<tr><td colspan="4" class="p-3 text-center text-slate-400">Belum ada Cast terdeteksi di hari ini.</td></tr>`}
+            </tbody>
+          </table>
+        </div>
+
+        <!-- 3. Department Breakdown Requirements -->
+        <div>
+          <h3 class="font-bold uppercase tracking-wider text-slate-900 bg-slate-100 px-3 py-1.5 rounded mb-2">3. Kebutuhan Departemen (Props, Wardrobe, Art, Equipment)</h3>
+          <div class="grid grid-cols-2 md:grid-cols-3 gap-3">
+            ${SB_CATEGORIES.filter(c => c.id !== 'cast').map(cat => {
+              const arr = Array.from(dayDeptNotes[cat.id] || []);
+              return `
+                <div class="border border-slate-200 rounded-lg p-2.5">
+                  <div class="font-bold text-[11px] uppercase mb-1" style="color:${cat.color}">${cat.label}</div>
+                  <div class="text-xs text-slate-700">${arr.length > 0 ? arr.map(escapeHtml).join(', ') : '<span class="text-slate-400 italic">-</span>'}</div>
+                </div>
+              `;
+            }).join('')}
+          </div>
+        </div>
+      `;
     }
 
     // ==========================================================
@@ -1558,12 +2497,22 @@
         navEditor.className = 'flex flex-col items-center gap-1 p-2 rounded-xl text-blue-600 bg-white shadow-sm transition';
         navHome.className = 'flex flex-col items-center gap-1 p-2 rounded-xl text-slate-600 hover:text-slate-900 hover:bg-white/70 transition';
       }
+
+      const topTabs = ['editor', 'breakdown', 'visualize', 'plan', 'shoot'];
+      topTabs.forEach(t => {
+        const btn = document.getElementById(`top-tab-${t}`);
+        if (!btn) return;
+        if (t === view) {
+          btn.className = 'px-3 py-1 rounded-lg text-xs font-semibold bg-white text-slate-900 shadow-sm flex items-center gap-1.5 transition';
+        } else {
+          btn.className = 'px-3 py-1 rounded-lg text-xs font-medium text-slate-600 hover:bg-white/60 flex items-center gap-1.5 transition';
+        }
+      });
     }
 
     function switchView(view, skipSaveDOM = false) {
       hideAutocomplete();
-      const landing = document.getElementById('view-landing');
-      const editor = document.getElementById('view-editor');
+      const views = ['landing', 'editor', 'breakdown', 'visualize', 'plan', 'shoot'];
 
       if (!skipSaveDOM && state.currentView === 'editor') {
         saveStateFromDOM();
@@ -1573,15 +2522,27 @@
       saveStateToStorage();
       updateNavRailHighlight(view);
 
-      if (view === 'landing') {
-        landing.classList.remove('hidden');
-        editor.classList.add('hidden');
-        renderLanding();
-      } else {
-        landing.classList.add('hidden');
-        editor.classList.remove('hidden');
-        renderEditor();
+      views.forEach(v => {
+        const el = document.getElementById(`view-${v}`);
+        if (el) {
+          if (v === view) el.classList.remove('hidden');
+          else el.classList.add('hidden');
+        }
+      });
+
+      const proj = getActiveProject();
+      if (proj) {
+        const headerName = document.getElementById('header-project-name');
+        if (headerName) headerName.textContent = proj.name;
       }
+
+      if (view === 'landing') renderLanding();
+      else if (view === 'editor') renderEditor();
+      else if (view === 'breakdown') renderBreakdownView();
+      else if (view === 'visualize') renderVisualizeView();
+      else if (view === 'plan') renderPlanView();
+      else if (view === 'shoot') renderShootView();
+
       lucide.createIcons();
     }
 
