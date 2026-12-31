@@ -539,6 +539,8 @@ function renderAuthHtml({
       .auth-body { padding: 16px 0; }
       .auth-head h1 { font-size: 26px; }
       .form-grid-2 { grid-template-columns: 1fr; gap: 0; }
+      .field input[type="text"],
+      .field input[type="password"] { font-size: 16px; }
     }
   </style>
 </head>
