@@ -2568,6 +2568,21 @@
     </div>
   </div>
 
+  <!-- STUDIOBINDER-STYLE CLOUD LOADING SPLASH (Fades out automatically on hydration) -->
+  <div id="studio-cloud-loader" class="hidden no-print fixed inset-0 z-[100] bg-[#0b0d14] flex flex-col items-center justify-center gap-4 transition-opacity duration-200">
+    <div class="w-12 h-12 rounded-xl bg-[#f02d5e] text-white flex items-center justify-center shadow-lg animate-pulse">
+      <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M4 5.5A2.5 2.5 0 0 1 6.5 3h11A2.5 2.5 0 0 1 20 5.5v8A2.5 2.5 0 0 1 17.5 16H9l-4.5 4v-4H6.5A2.5 2.5 0 0 1 4 13.5v-8Z"/>
+        <line x1="8" y1="8" x2="16" y2="8"/>
+        <line x1="8" y1="11.5" x2="13.5" y2="11.5"/>
+      </svg>
+    </div>
+    <div class="text-center">
+      <div class="text-sm font-bold text-white tracking-tight">Aphi Studio Project</div>
+      <div id="studio-cloud-loader-sub" class="text-[11px] text-slate-400 mt-1">Memuat workspace dari Cloudflare D1...</div>
+    </div>
+  </div>
+
   <!-- STUDIOBINDER TOAST NOTIFICATION -->
   <div id="toast" class="fixed bottom-5 right-5 hidden bg-[#14171f] text-white px-4 py-2.5 rounded-lg shadow-xl text-xs font-semibold flex items-center gap-2.5 z-50 border border-slate-700">
     <span class="w-2 h-2 rounded-full bg-[#0066ff]"></span>
@@ -10841,15 +10856,25 @@
 
     async function initCloudSessionAndSync() {
       if (location.protocol === 'file:') return;
+      const loader = document.getElementById('studio-cloud-loader');
+      const hideLoader = () => {
+        if (!loader) return;
+        loader.style.opacity = '0';
+        setTimeout(() => loader.classList.add('hidden'), 200);
+      };
+      if (loader) {
+        loader.style.opacity = '1';
+        loader.classList.remove('hidden');
+      }
       try {
         const meRes = await fetch('/api/me', { cache: 'no-store' });
-        if (!meRes.ok) return;
+        if (!meRes.ok) { hideLoader(); return; }
         const me = await meRes.json();
         window.__cloudSession = me;
         applyCloudSessionHeaderUI(me);
 
         const wsRes = await fetch('/api/workspace', { cache: 'no-store' });
-        if (!wsRes.ok) return;
+        if (!wsRes.ok) { hideLoader(); return; }
         const ws = await wsRes.json();
 
         if (ws.hasCloudData && ws.data && Array.isArray(ws.data.projects) && ws.data.projects.length > 0) {
@@ -10879,6 +10904,8 @@
         }
       } catch {
         // Local fallback if offline
+      } finally {
+        hideLoader();
       }
     }
 
