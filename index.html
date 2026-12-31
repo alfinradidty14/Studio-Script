@@ -852,6 +852,11 @@
             <div class="w-7 h-7 rounded-full bg-[#1e212b] text-white text-[10.5px] font-bold flex items-center justify-center">AR</div>
             <span class="w-2 h-2 rounded-full bg-emerald-500 ring-2 ring-white absolute -bottom-0.5 -right-0.5"></span>
           </div>
+          <a href="/_studio_auth/logout" title="Sign Out dari Studio Workspace"
+            onclick="if (location.protocol === 'file:') { event.preventDefault(); showToast('Mode lokal (file://) — tidak perlu Sign Out.'); }"
+            class="p-1.5 rounded-[5px] hover:bg-rose-50 text-slate-400 hover:text-rose-600 transition">
+            <i data-lucide="log-out" class="w-3.5 h-3.5"></i>
+          </a>
         </div>
       </div>
     </header>
