@@ -780,6 +780,17 @@
   <!-- ========================================================= -->
   <div id="main-shell" class="flex-1 flex flex-col h-full overflow-hidden">
 
+    <!-- SUPER ADMIN IMPERSONATION BANNER (Visible only when Admin is viewing a Member's Workspace) -->
+    <div id="admin-impersonate-banner" class="hidden no-print bg-amber-400 text-slate-950 px-4 py-1.5 text-xs font-semibold flex items-center justify-between gap-3 z-40 flex-shrink-0 border-b border-amber-500">
+      <div class="flex items-center gap-2 min-w-0">
+        <i data-lucide="shield-alert" class="w-4 h-4 flex-shrink-0"></i>
+        <span id="admin-impersonate-text" class="truncate">Mode Admin: Mengakses Workspace Member</span>
+      </div>
+      <button onclick="stopAdminImpersonation()" class="px-2.5 py-1 rounded bg-slate-950 hover:bg-slate-800 text-white text-[11px] font-bold whitespace-nowrap transition">
+        ← Kembali ke Akun Admin
+      </button>
+    </div>
+
     <!-- TOP 52PX CONTEXTUAL HEADER BAR -->
     <header class="sb-topbar no-print px-4 flex items-center justify-between z-30 flex-shrink-0 gap-3">
       <!-- Left: WGA Revision Pill + Project Name + Dynamic Phase Top Tabs -->
@@ -846,10 +857,19 @@
         </button>
 
         <div class="flex items-center gap-2 pl-2.5 border-l border-slate-200">
+          <span id="cloud-sync-pill" title="Status Cloud Sync Cloudflare D1" class="hidden sm:inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-slate-100 text-[10px] font-semibold text-slate-500">
+            <span id="cloud-sync-dot" class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
+            <span id="cloud-sync-label">Cloud</span>
+          </span>
+          <button id="btn-open-admin-console" onclick="openAdminConsoleModal()" title="Super Admin Console — Kelola User, Kode Verifikasi & Workspace"
+            class="hidden h-7 px-2.5 rounded-[5px] bg-[#1e212b] hover:bg-[#0f1117] text-white text-[11px] font-semibold items-center gap-1.5 transition">
+            <i data-lucide="shield" class="w-3 h-3 text-[#f02d5e]"></i>
+            <span class="hidden md:inline">Admin</span>
+          </button>
           <span class="w-4 h-4 rounded-[4px] bg-[#f02d5e] text-white text-[9px] font-extrabold inline-flex items-center justify-center">A</span>
-          <span class="hidden xl:inline text-xs font-medium text-slate-700">Aphi Studio Production</span>
-          <div class="relative">
-            <div class="w-7 h-7 rounded-full bg-[#1e212b] text-white text-[10.5px] font-bold flex items-center justify-center">AR</div>
+          <span id="header-user-label" class="hidden xl:inline text-xs font-medium text-slate-700">Aphi Studio Production</span>
+          <div class="relative" title="Akun Aktif">
+            <div id="header-user-avatar" class="w-7 h-7 rounded-full bg-[#1e212b] text-white text-[10.5px] font-bold flex items-center justify-center">AR</div>
             <span class="w-2 h-2 rounded-full bg-emerald-500 ring-2 ring-white absolute -bottom-0.5 -right-0.5"></span>
           </div>
           <a href="/_studio_auth/logout" title="Sign Out dari Studio Workspace"
@@ -2478,6 +2498,76 @@
     </div>
   </div>
 
+  <!-- ========================================================= -->
+  <!-- MODAL 6: SUPER ADMIN CONSOLE (USERS, INVITES & IMPERSONATE) -->
+  <!-- ========================================================= -->
+  <div id="admin-console-modal" class="hidden no-print fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4 select-text">
+    <div class="bg-white rounded-xl shadow-2xl border border-slate-200 w-full max-w-3xl max-h-[88vh] flex flex-col overflow-hidden">
+      <div class="px-5 py-3.5 bg-[#14171f] text-white flex items-center justify-between flex-shrink-0">
+        <div class="flex items-center gap-2.5">
+          <span class="w-7 h-7 rounded-md bg-[#f02d5e] flex items-center justify-center"><i data-lucide="shield" class="w-4 h-4 text-white"></i></span>
+          <div>
+            <h3 class="font-bold text-sm leading-tight">Super Admin Console — Aphi Studio Server</h3>
+            <p class="text-[11px] text-slate-400">Kelola akun terisolasi, buat kode verifikasi pendaftaran, &amp; akses workspace user</p>
+          </div>
+        </div>
+        <button onclick="closeAdminConsoleModal()" class="p-1 rounded hover:bg-white/10 text-slate-300 hover:text-white"><i data-lucide="x" class="w-4 h-4"></i></button>
+      </div>
+
+      <!-- Admin Sub-Tabs -->
+      <div class="px-5 pt-3 border-b border-slate-200 bg-slate-50 flex items-center justify-between gap-2 flex-shrink-0">
+        <div class="flex items-center gap-1 text-xs font-semibold">
+          <button id="admin-tab-users" onclick="switchAdminConsoleTab('users')" class="px-3.5 py-2 border-b-2 border-[#4361ee] text-[#4361ee] bg-white rounded-t-md">
+            Akun &amp; Workspace
+          </button>
+          <button id="admin-tab-invites" onclick="switchAdminConsoleTab('invites')" class="px-3.5 py-2 border-b-2 border-transparent text-slate-500 hover:text-slate-800 rounded-t-md">
+            Kode Verifikasi (Invite)
+          </button>
+        </div>
+        <button onclick="loadAdminConsoleData()" class="mb-1.5 px-2.5 py-1 rounded border border-slate-200 bg-white hover:bg-slate-100 text-[11px] font-semibold text-slate-600 flex items-center gap-1">
+          <i data-lucide="refresh-cw" class="w-3 h-3"></i><span>Refresh</span>
+        </button>
+      </div>
+
+      <!-- Tab 1: Users & Workspaces -->
+      <div id="admin-pane-users" class="flex-1 overflow-y-auto p-5 space-y-3 text-xs">
+        <div id="admin-users-list" class="space-y-2.5">
+          <div class="text-center py-8 text-slate-400">Memuat daftar akun...</div>
+        </div>
+      </div>
+
+      <!-- Tab 2: Invite Codes -->
+      <div id="admin-pane-invites" class="hidden flex-1 overflow-y-auto p-5 space-y-4 text-xs">
+        <div class="p-3.5 rounded-lg bg-slate-50 border border-slate-200 flex flex-wrap items-end gap-2.5">
+          <div class="flex-1 min-w-[180px]">
+            <label class="block text-[10.5px] font-bold uppercase tracking-wider text-slate-500 mb-1">Catatan Penerima (Opsional)</label>
+            <input id="admin-invite-note" type="text" placeholder="mis. Untuk Budi — Editor TVC" class="w-full px-3 py-1.5 rounded border border-slate-300 bg-white text-xs focus:outline-none focus:border-[#4361ee]" />
+          </div>
+          <div class="w-36">
+            <label class="block text-[10.5px] font-bold uppercase tracking-wider text-slate-500 mb-1">Masa Berlaku</label>
+            <select id="admin-invite-days" class="w-full px-2.5 py-1.5 rounded border border-slate-300 bg-white text-xs font-semibold">
+              <option value="1">1 Hari</option>
+              <option value="7" selected>7 Hari</option>
+              <option value="30">30 Hari</option>
+            </select>
+          </div>
+          <button onclick="createAdminInviteCode()" class="px-4 py-1.5 h-[32px] rounded bg-[#4361ee] hover:bg-[#3451d6] text-white font-semibold flex items-center gap-1.5">
+            <i data-lucide="key-round" class="w-3.5 h-3.5"></i><span>+ Buat Kode</span>
+          </button>
+        </div>
+
+        <div id="admin-invites-list" class="space-y-2">
+          <div class="text-center py-6 text-slate-400">Memuat kode verifikasi...</div>
+        </div>
+      </div>
+
+      <div class="px-5 py-3 bg-slate-50 border-t border-slate-200 flex items-center justify-between text-[11px] text-slate-500 flex-shrink-0">
+        <span>Database terpusat: <strong>Cloudflare D1 (aphi-studio-script-db)</strong></span>
+        <button onclick="closeAdminConsoleModal()" class="px-3.5 py-1.5 rounded border border-slate-300 bg-white hover:bg-slate-100 font-semibold text-slate-700">Tutup</button>
+      </div>
+    </div>
+  </div>
+
   <!-- STUDIOBINDER TOAST NOTIFICATION -->
   <div id="toast" class="fixed bottom-5 right-5 hidden bg-[#14171f] text-white px-4 py-2.5 rounded-lg shadow-xl text-xs font-semibold flex items-center gap-2.5 z-50 border border-slate-700">
     <span class="w-2 h-2 rounded-full bg-[#0066ff]"></span>
@@ -2960,9 +3050,15 @@
 
     function saveStateToStorage() {
       try {
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+        const key = (window.__cloudSession && window.__cloudSession.effectiveUser)
+          ? `${STORAGE_KEY}__${window.__cloudSession.effectiveUser.id}`
+          : STORAGE_KEY;
+        localStorage.setItem(key, JSON.stringify(state));
       } catch (err) {
         showToast('Penyimpanan browser hampir penuh. Gunakan Export Workspace (.json).');
+      }
+      if (typeof scheduleCloudWorkspaceSave === 'function') {
+        scheduleCloudWorkspaceSave();
       }
     }
 
@@ -10609,11 +10705,411 @@
       }
     });
 
+    // ==========================================================
+    // MULTI-TENANT CLOUDFLARE D1 SYNC & SUPER ADMIN CONSOLE
+    // ==========================================================
+    window.__cloudSession = null;
+    window.__cloudSyncReady = false;
+    let __cloudSaveTimer = null;
+
+    function setCloudSyncStatus(label, colorClass) {
+      const pill = document.getElementById('cloud-sync-pill');
+      const lbl = document.getElementById('cloud-sync-label');
+      const dot = document.getElementById('cloud-sync-dot');
+      if (pill) pill.classList.remove('hidden');
+      if (lbl) lbl.textContent = label;
+      if (dot) dot.className = `w-1.5 h-1.5 rounded-full ${colorClass}`;
+    }
+
+    function getUserInitials(name) {
+      const parts = String(name || 'AS').trim().split(/\s+/).filter(Boolean);
+      if (parts.length >= 2) return (parts[0][0] + parts[1][0]).toUpperCase();
+      return String(name || 'AS').slice(0, 2).toUpperCase();
+    }
+
+    function buildStarterStateForMember(memberUser) {
+      const fresh = JSON.parse(JSON.stringify(DEFAULT_STATE));
+      const authorName = memberUser?.displayName || memberUser?.username || 'Studio Member';
+      fresh.currentView = 'projects';
+      fresh.projects = [
+        {
+          id: 'proj_starter_' + Date.now(),
+          name: `My First Project — ${authorName}`,
+          category: 'Short Film / Commercial',
+          client: authorName,
+          director: authorName,
+          dop: authorName,
+          aspectRatio: 'ar-169',
+          shootStartDate: TODAY_ISO,
+          updatedAt: 'Just now',
+          drafts: [
+            {
+              id: 'draft_starter_' + Date.now(),
+              version: 'v1',
+              revColor: 'white',
+              scriptMode: 'screenplay',
+              title: 'UNTITLED SCREENPLAY',
+              author: authorName,
+              createdAt: 'Today',
+              lastSaved: 'Just now',
+              synced: false,
+              showTitlePage: false,
+              titlePage: {
+                title: 'UNTITLED SCREENPLAY',
+                credit: 'Written by',
+                author: authorName,
+                source: 'Aphi Studio Cloud Workspace',
+                contact: authorName,
+                draftInfo: 'v1 White Draft',
+                logo: ''
+              },
+              outlineBeats: [],
+              outlineNotes: '',
+              blocks: [
+                { id: makeBlockId(), type: 'scene', text: 'INT. STUDIO WORKSPACE - DAY' },
+                { id: makeBlockId(), type: 'action', text: 'Selamat datang di workspace pribadi Anda. Mulai menulis naskah di sini.' }
+              ]
+            }
+          ]
+        }
+      ];
+      fresh.activeProjectId = fresh.projects[0].id;
+      fresh.activeDraftId = fresh.projects[0].drafts[0].id;
+      fresh.projects.forEach(ensureProjectModules);
+      return fresh;
+    }
+
+    async function pushWorkspaceToCloud(keepalive = false) {
+      if (!window.__cloudSyncReady || !window.__cloudSession) return;
+      setCloudSyncStatus('Saving...', 'bg-amber-400 animate-pulse');
+      try {
+        const res = await fetch('/api/workspace', {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ data: state }),
+          keepalive
+        });
+        if (res.status === 401) {
+          location.reload();
+          return;
+        }
+        if (!res.ok) {
+          const err = await res.json().catch(() => ({}));
+          setCloudSyncStatus('Sync Error', 'bg-rose-500');
+          if (err.error) showToast(err.error);
+          return;
+        }
+        setCloudSyncStatus('Cloud Synced', 'bg-emerald-500');
+      } catch {
+        setCloudSyncStatus('Offline', 'bg-amber-500');
+      }
+    }
+
+    function scheduleCloudWorkspaceSave() {
+      if (!window.__cloudSyncReady || !window.__cloudSession) return;
+      setCloudSyncStatus('Syncing...', 'bg-amber-400');
+      clearTimeout(__cloudSaveTimer);
+      __cloudSaveTimer = setTimeout(() => pushWorkspaceToCloud(false), 1100);
+    }
+
+    function applyCloudSessionHeaderUI(me) {
+      if (!me) return;
+      const eff = me.effectiveUser || me.user;
+      const nameEl = document.getElementById('header-user-label');
+      const avEl = document.getElementById('header-user-avatar');
+      const adminBtn = document.getElementById('btn-open-admin-console');
+      const impBanner = document.getElementById('admin-impersonate-banner');
+      const impText = document.getElementById('admin-impersonate-text');
+
+      if (nameEl) nameEl.textContent = eff.displayName || eff.username;
+      if (avEl) avEl.textContent = getUserInitials(eff.displayName || eff.username);
+
+      if (adminBtn) {
+        const isAdmin = me.user?.role === 'admin';
+        adminBtn.classList.toggle('hidden', !isAdmin);
+        adminBtn.classList.toggle('inline-flex', isAdmin);
+      }
+
+      if (impBanner && impText) {
+        impBanner.classList.toggle('hidden', !me.isImpersonating);
+        if (me.isImpersonating) {
+          impText.textContent = `Mode Admin: Mengakses Workspace ${eff.displayName} (@${eff.username}) — Semua perubahan tersimpan ke akun ini`;
+        }
+      }
+      lucide.createIcons();
+    }
+
+    async function initCloudSessionAndSync() {
+      if (location.protocol === 'file:') return;
+      try {
+        const meRes = await fetch('/api/me', { cache: 'no-store' });
+        if (!meRes.ok) return;
+        const me = await meRes.json();
+        window.__cloudSession = me;
+        applyCloudSessionHeaderUI(me);
+
+        const wsRes = await fetch('/api/workspace', { cache: 'no-store' });
+        if (!wsRes.ok) return;
+        const ws = await wsRes.json();
+
+        if (ws.hasCloudData && ws.data && Array.isArray(ws.data.projects) && ws.data.projects.length > 0) {
+          state = ws.data;
+          state.projects.forEach(ensureProjectModules);
+          window.__cloudSyncReady = true;
+          try {
+            localStorage.setItem(`${STORAGE_KEY}__${me.effectiveUser.id}`, JSON.stringify(state));
+          } catch {}
+          setCloudSyncStatus('Cloud Synced', 'bg-emerald-500');
+          switchView(state.currentView || 'projects', true);
+        } else {
+          // First cloud sync for this account
+          if (me.effectiveUser.role === 'admin' && !me.isImpersonating) {
+            // Migrate Alfin's existing localStorage workspace into D1 automatically
+            window.__cloudSyncReady = true;
+            await pushWorkspaceToCloud(false);
+            showToast('Workspace Admin berhasil disinkronkan ke server Cloudflare D1!');
+          } else {
+            // Isolated fresh starter workspace for new member account
+            state = buildStarterStateForMember(me.effectiveUser);
+            window.__cloudSyncReady = true;
+            saveStateToStorage();
+            await pushWorkspaceToCloud(false);
+            switchView('projects', true);
+          }
+        }
+      } catch {
+        // Local fallback if offline
+      }
+    }
+
+    // Super Admin Console UI & Actions
+    function openAdminConsoleModal() {
+      const modal = document.getElementById('admin-console-modal');
+      if (!modal) return;
+      modal.classList.remove('hidden');
+      switchAdminConsoleTab('users');
+      loadAdminConsoleData();
+      lucide.createIcons();
+    }
+
+    function closeAdminConsoleModal() {
+      const modal = document.getElementById('admin-console-modal');
+      if (modal) modal.classList.add('hidden');
+    }
+
+    function switchAdminConsoleTab(tab) {
+      const isUsers = tab === 'users';
+      document.getElementById('admin-pane-users')?.classList.toggle('hidden', !isUsers);
+      document.getElementById('admin-pane-invites')?.classList.toggle('hidden', isUsers);
+      const tU = document.getElementById('admin-tab-users');
+      const tI = document.getElementById('admin-tab-invites');
+      if (tU) tU.className = isUsers ? 'px-3.5 py-2 border-b-2 border-[#4361ee] text-[#4361ee] bg-white rounded-t-md' : 'px-3.5 py-2 border-b-2 border-transparent text-slate-500 hover:text-slate-800 rounded-t-md';
+      if (tI) tI.className = !isUsers ? 'px-3.5 py-2 border-b-2 border-[#4361ee] text-[#4361ee] bg-white rounded-t-md' : 'px-3.5 py-2 border-b-2 border-transparent text-slate-500 hover:text-slate-800 rounded-t-md';
+    }
+
+    function formatIsoShort(iso) {
+      if (!iso) return 'Belum pernah';
+      try {
+        const d = new Date(iso);
+        return d.toLocaleString('id-ID', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' });
+      } catch {
+        return iso;
+      }
+    }
+
+    async function loadAdminConsoleData() {
+      const usersEl = document.getElementById('admin-users-list');
+      const invEl = document.getElementById('admin-invites-list');
+      try {
+        const res = await fetch('/api/admin/users', { cache: 'no-store' });
+        if (!res.ok) {
+          if (usersEl) usersEl.innerHTML = '<div class="text-rose-600 p-4 text-center">Gagal memuat data Admin Console.</div>';
+          return;
+        }
+        const payload = await res.json();
+        const users = payload.users || [];
+        const invites = payload.invites || [];
+
+        if (usersEl) {
+          usersEl.innerHTML = users.map((u) => {
+            const isSelf = u.id === payload.currentUserId;
+            const isImp = u.id === payload.impersonatingUserId;
+            const isSusp = u.status !== 'active';
+            return `
+              <div class="p-3.5 rounded-lg border ${isImp ? 'border-amber-400 bg-amber-50/50' : 'border-slate-200 bg-white'} flex flex-wrap items-center justify-between gap-3">
+                <div class="flex items-center gap-3 min-w-0">
+                  <div class="w-9 h-9 rounded-full ${u.role === 'admin' ? 'bg-[#f02d5e]' : 'bg-[#1e212b]'} text-white text-xs font-bold flex items-center justify-center flex-shrink-0">
+                    ${escapeHtml(getUserInitials(u.display_name || u.username))}
+                  </div>
+                  <div class="min-w-0">
+                    <div class="flex items-center gap-1.5 flex-wrap">
+                      <span class="font-bold text-slate-900">${escapeHtml(u.display_name)}</span>
+                      <span class="font-mono text-[11px] text-slate-400">@${escapeHtml(u.username)}</span>
+                      <span class="px-1.5 py-0.2 rounded text-[9.5px] font-bold uppercase ${u.role === 'admin' ? 'bg-rose-100 text-rose-700' : 'bg-blue-50 text-[#4361ee]'}">${escapeHtml(u.role)}</span>
+                      ${isSusp ? '<span class="px-1.5 py-0.2 rounded bg-slate-200 text-slate-600 text-[9.5px] font-bold uppercase">SUSPENDED</span>' : ''}
+                      ${isImp ? '<span class="px-1.5 py-0.2 rounded bg-amber-300 text-slate-950 text-[9.5px] font-bold uppercase">SEDANG DIBUKA</span>' : ''}
+                    </div>
+                    <div class="text-[11px] text-slate-500 mt-0.5">
+                      <strong>${u.project_count || 0}</strong> proyek • Sync: ${escapeHtml(formatIsoShort(u.workspace_updated_at))} • Login: ${escapeHtml(formatIsoShort(u.last_login_at))}
+                    </div>
+                  </div>
+                </div>
+                <div class="flex items-center gap-1.5 flex-shrink-0">
+                  ${!isSelf ? `
+                    <button onclick="adminImpersonateUser('${escapeHtml(u.id)}')" class="px-2.5 py-1.5 rounded bg-[#4361ee] hover:bg-[#3451d6] text-white font-semibold text-[11px]">
+                      ${isImp ? 'Sedang Aktif' : 'Buka Workspace'}
+                    </button>
+                    <button onclick="adminResetUserPassword('${escapeHtml(u.id)}', '${escapeHtml(u.username)}')" class="px-2 py-1.5 rounded border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 font-semibold text-[11px]">Reset PW</button>
+                    <button onclick="adminToggleUserStatus('${escapeHtml(u.id)}')" class="px-2 py-1.5 rounded border border-slate-200 bg-white hover:bg-amber-50 text-slate-700 font-semibold text-[11px]">${isSusp ? 'Aktifkan' : 'Suspend'}</button>
+                    <button onclick="adminDeleteUser('${escapeHtml(u.id)}', '${escapeHtml(u.username)}')" class="px-2 py-1.5 rounded border border-rose-200 bg-white hover:bg-rose-50 text-rose-600 font-semibold text-[11px]">Hapus</button>
+                  ` : `
+                    ${payload.impersonatingUserId ? `<button onclick="stopAdminImpersonation()" class="px-2.5 py-1.5 rounded bg-slate-900 text-white font-semibold text-[11px]">Kembali ke Akun Ini</button>` : `<span class="text-[11px] font-semibold text-emerald-600 px-2">Akun Super Admin</span>`}
+                  `}
+                </div>
+              </div>
+            `;
+          }).join('') || '<div class="text-center py-6 text-slate-400">Belum ada user terdaftar.</div>';
+        }
+
+        if (invEl) {
+          invEl.innerHTML = invites.length ? invites.map((inv) => {
+            const used = !!inv.used_by;
+            const expired = !used && inv.expires_at && new Date(inv.expires_at).getTime() < Date.now();
+            return `
+              <div class="p-3 rounded-lg border border-slate-200 ${used ? 'bg-slate-50 opacity-75' : 'bg-white'} flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <div class="flex items-center gap-2">
+                    <span class="font-mono font-extrabold text-sm tracking-wider ${used ? 'line-through text-slate-400' : 'text-slate-900'}">${escapeHtml(inv.code)}</span>
+                    ${used
+                      ? `<span class="px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-700 text-[10px] font-bold">Dipakai oleh @${escapeHtml(inv.used_by_username || 'user')}</span>`
+                      : expired
+                        ? `<span class="px-1.5 py-0.5 rounded bg-rose-50 text-rose-600 text-[10px] font-bold">Kedaluwarsa</span>`
+                        : `<span class="px-1.5 py-0.5 rounded bg-blue-50 text-[#4361ee] text-[10px] font-bold">Tersedia (1x pakai)</span>`}
+                  </div>
+                  <div class="text-[11px] text-slate-500 mt-0.5">
+                    ${inv.note ? `Catatan: <strong>${escapeHtml(inv.note)}</strong> • ` : ''}Berlaku s/d ${escapeHtml(formatIsoShort(inv.expires_at))}
+                  </div>
+                </div>
+                <div class="flex items-center gap-1.5">
+                  ${!used && !expired ? `<button onclick="copyAdminInviteCode('${escapeHtml(inv.code)}')" class="px-2.5 py-1 rounded bg-slate-900 hover:bg-slate-700 text-white font-semibold text-[11px]">Copy Kode</button>` : ''}
+                  <button onclick="deleteAdminInviteCode('${escapeHtml(inv.code)}')" class="px-2 py-1 rounded border border-rose-200 text-rose-600 hover:bg-rose-50 font-semibold text-[11px]">Hapus</button>
+                </div>
+              </div>
+            `;
+          }).join('') : '<div class="text-center py-6 text-slate-400">Belum ada kode verifikasi. Klik <strong>+ Buat Kode</strong> di atas untuk mengundang teman.</div>';
+        }
+        lucide.createIcons();
+      } catch {
+        if (usersEl) usersEl.innerHTML = '<div class="text-rose-600 p-4 text-center">Koneksi ke server gagal.</div>';
+      }
+    }
+
+    async function createAdminInviteCode() {
+      const note = document.getElementById('admin-invite-note')?.value || '';
+      const expiresDays = document.getElementById('admin-invite-days')?.value || '7';
+      const res = await fetch('/api/admin/users', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'create_invite', note, expiresDays: parseInt(expiresDays, 10) })
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) { showToast(data.error || 'Gagal membuat kode.'); return; }
+      const inp = document.getElementById('admin-invite-note');
+      if (inp) inp.value = '';
+      copyAdminInviteCode(data.code);
+      loadAdminConsoleData();
+    }
+
+    function copyAdminInviteCode(code) {
+      if (navigator.clipboard) navigator.clipboard.writeText(code).catch(() => {});
+      showToast(`Kode verifikasi ${code} disalin! Kirim ke teman Anda.`);
+    }
+
+    async function deleteAdminInviteCode(code) {
+      await fetch('/api/admin/users', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'delete_invite', code })
+      });
+      loadAdminConsoleData();
+    }
+
+    async function adminImpersonateUser(userId) {
+      if (state.currentView === 'editor') saveStateFromDOM();
+      await pushWorkspaceToCloud(false);
+      const res = await fetch('/api/admin/users', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'impersonate', userId })
+      });
+      if (res.ok) {
+        location.reload();
+      } else {
+        showToast('Gagal membuka workspace user.');
+      }
+    }
+
+    async function stopAdminImpersonation() {
+      if (state.currentView === 'editor') saveStateFromDOM();
+      await pushWorkspaceToCloud(false);
+      const res = await fetch('/api/admin/users', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'stop_impersonate' })
+      });
+      if (res.ok) location.reload();
+    }
+
+    async function adminToggleUserStatus(userId) {
+      const res = await fetch('/api/admin/users', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'toggle_status', userId })
+      });
+      if (res.ok) {
+        showToast('Status akun berhasil diperbarui.');
+        loadAdminConsoleData();
+      }
+    }
+
+    async function adminResetUserPassword(userId, username) {
+      const newPw = prompt(`Masukkan password sementara baru untuk @${username} (min. 6 karakter):`);
+      if (!newPw || newPw.length < 6) return;
+      const res = await fetch('/api/admin/users', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'reset_password', userId, newPassword: newPw })
+      });
+      if (res.ok) showToast(`Password @${username} berhasil di-reset!`);
+      else showToast('Gagal mereset password.');
+    }
+
+    async function adminDeleteUser(userId, username) {
+      if (!confirm(`Hapus permanen akun @${username} beserta seluruh database proyeknya?`)) return;
+      const res = await fetch('/api/admin/users', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'delete_user', userId })
+      });
+      if (res.ok) {
+        showToast(`Akun @${username} telah dihapus.`);
+        loadAdminConsoleData();
+      }
+    }
+
+    window.addEventListener('beforeunload', () => {
+      if (__cloudSaveTimer) {
+        clearTimeout(__cloudSaveTimer);
+        pushWorkspaceToCloud(true);
+      }
+    });
+
     window.addEventListener('DOMContentLoaded', () => {
       applySidebarCollapseUI();
       setupSheetEvents();
       setupSketchCanvasEvents();
       switchView(state.currentView || 'projects', true);
+      initCloudSessionAndSync();
     });
   </script>
 </body>
