@@ -20,6 +20,17 @@ export async function onRequestPost(context) {
     return jsonResponse({ error: 'Body JSON tidak valid.' }, 400);
   }
 
+  if (body?.action === 'update_profile') {
+    const nextName = String(body.displayName || '').trim().slice(0, 60);
+    if (nextName.length < 2) {
+      return jsonResponse({ error: 'Nama tampilan minimal 2 karakter.' }, 400);
+    }
+    await env.DB.prepare('UPDATE users SET display_name = ? WHERE id = ?')
+      .bind(nextName, auth.user.id)
+      .run();
+    return jsonResponse({ ok: true, displayName: nextName });
+  }
+
   if (body?.action === 'change_password') {
     const curPw = String(body.currentPassword || '');
     const newPw = String(body.newPassword || '');
