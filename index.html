@@ -3438,6 +3438,35 @@
       reader.readAsDataURL(file);
     }
 
+    function safeImageSrc(rawSrc) {
+      const s = String(rawSrc || '').trim();
+      if (/^data:image\/(png|jpeg|jpg|webp|gif);base64,[A-Za-z0-9+/=]+$/i.test(s)) return s;
+      if (/^https:\/\/[^\s"'<>]+$/i.test(s)) return escapeHtml(s);
+      return '';
+    }
+
+    function sanitizeRichOutlineHtml(rawHtml) {
+      if (!rawHtml) return '';
+      const doc = new DOMParser().parseFromString(String(rawHtml), 'text/html');
+      const allowed = new Set(['P', 'DIV', 'BR', 'B', 'STRONG', 'I', 'EM', 'U', 'H1', 'H2', 'H3', 'UL', 'OL', 'LI', 'SPAN', 'IMG']);
+      function walk(node) {
+        if (node.nodeType === Node.TEXT_NODE) return escapeHtml(node.nodeValue || '');
+        if (node.nodeType !== Node.ELEMENT_NODE) return '';
+        const tag = node.tagName.toUpperCase();
+        if (tag === 'SCRIPT' || tag === 'STYLE' || tag === 'IFRAME' || tag === 'OBJECT' || tag === 'SVG') return '';
+        if (tag === 'BR') return '<br>';
+        if (tag === 'IMG') {
+          const cleanSrc = safeImageSrc(node.getAttribute('src'));
+          return cleanSrc ? `<img src="${cleanSrc}" alt="Outline Reference" />` : '';
+        }
+        const inner = Array.from(node.childNodes).map(walk).join('');
+        if (!allowed.has(tag)) return inner;
+        const lower = tag.toLowerCase();
+        return `<${lower}>${inner}</${lower}>`;
+      }
+      return Array.from(doc.body.childNodes).map(walk).join('');
+    }
+
     function sanitizeScriptInlineHtml(rawHtml) {
       if (!rawHtml) return '';
       const tmp = document.createElement('div');
@@ -4277,8 +4306,9 @@
       const logoImg = document.getElementById('tp-logo-preview');
       const clearBtn = document.getElementById('tp-clear-logo-btn');
       if (logoImg) {
-        if (tp.logo) {
-          logoImg.src = tp.logo;
+        const cleanLogo = safeImageSrc(tp.logo);
+        if (cleanLogo) {
+          logoImg.src = cleanLogo;
           logoImg.classList.remove('hidden');
         } else {
           logoImg.src = '';
@@ -4365,7 +4395,7 @@
       const beatsEl = document.getElementById('writer-beats-list');
       const richEl = document.getElementById('writer-rich-outline');
       if (richEl && document.activeElement !== richEl) {
-        richEl.innerHTML = draft.richOutlineHtml || '';
+        richEl.innerHTML = sanitizeRichOutlineHtml(draft.richOutlineHtml || '');
       }
       if (!beatsEl) return;
 
@@ -4500,7 +4530,7 @@
       const draft = getActiveDraft();
       const richEl = document.getElementById('writer-rich-outline');
       if (!draft || !richEl) return;
-      draft.richOutlineHtml = richEl.innerHTML;
+      draft.richOutlineHtml = sanitizeRichOutlineHtml(richEl.innerHTML);
       draft.outlineNotes = (richEl.innerText || '').trim();
       saveStateToStorage();
     }
@@ -6411,9 +6441,9 @@
                           ${row.image ? 'Change Frame' : '+ Frame'}
                         </button>
                       </div>
-                      ${row.image ? `
+                      ${safeImageSrc(row.image) ? `
                         <div class="relative rounded-md overflow-hidden border border-slate-200 bg-slate-900 max-h-40 flex items-center justify-center">
-                          <img src="${row.image}" alt="Visual Reference" class="max-h-40 object-contain" />
+                          <img src="${safeImageSrc(row.image)}" alt="Visual Reference" class="max-h-40 object-contain" />
                           <button onclick="clearAvRowImage(${sIdx}, ${rIdx})" class="no-print absolute top-1.5 right-1.5 px-1.5 py-0.5 rounded bg-black/70 text-white text-[10px] font-bold">×</button>
                         </div>
                       ` : ''}
@@ -7558,9 +7588,9 @@
               <span class="text-[11px] text-slate-400">Auto-synced with Outline Notepad</span>
             </div>
             <div contenteditable="true"
-                 oninput="const d=getActiveDraft(); if(d){d.richOutlineHtml=this.innerHTML; const ro=document.getElementById('writer-rich-outline'); if(ro) ro.innerHTML=this.innerHTML; saveStateToStorage();}"
+                 oninput="const d=getActiveDraft(); if(d){const clean=sanitizeRichOutlineHtml(this.innerHTML); d.richOutlineHtml=clean; const ro=document.getElementById('writer-rich-outline'); if(ro) ro.innerHTML=clean; saveStateToStorage();}"
                  class="sb-rich-outline min-h-[420px] text-sm text-slate-700 leading-relaxed focus:outline-none"
-                 data-placeholder="Write your director's treatment, visual lookbook notes, camera philosophy, and narrative structure here...">${draft.richOutlineHtml || ''}</div>
+                 data-placeholder="Write your director's treatment, visual lookbook notes, camera philosophy, and narrative structure here...">${sanitizeRichOutlineHtml(draft.richOutlineHtml || '')}</div>
           </div>
         </div>
       `;
@@ -7784,7 +7814,7 @@
                     </div>
                     <div class="p-3 pb-0">
                       <div onclick="openShotModal(${idx})" class="w-full ${arClass} rounded-[3px] bg-[#f4f6fa] border border-slate-200 overflow-hidden flex items-center justify-center cursor-pointer relative group">
-                        ${sh.image ? `<img src="${sh.image}" class="w-full h-full object-cover" alt="Frame" />` : `
+                        ${safeImageSrc(sh.image) ? `<img src="${safeImageSrc(sh.image)}" class="w-full h-full object-cover" alt="Frame" />` : `
                           <div class="text-center p-4">
                             <div class="text-xs font-bold text-slate-500">${escapeHtml(sh.size)} • ${escapeHtml(sh.angle)}</div>
                             <div class="text-[10.5px] text-slate-400 mt-0.5">Click to draw blocking arrows or upload frame</div>
@@ -7842,7 +7872,7 @@
             </td>
             <td class="py-3 px-2 w-24">
               <div onclick="openShotModal(${idx})" class="w-20 h-12 rounded-[3px] bg-[#f1f4f9] border border-slate-200 overflow-hidden flex items-center justify-center cursor-pointer">
-                ${sh.image ? `<img src="${sh.image}" class="w-full h-full object-cover" alt="Thumb" />` : `<i data-lucide="image" class="w-4 h-4 text-slate-400"></i>`}
+                ${safeImageSrc(sh.image) ? `<img src="${safeImageSrc(sh.image)}" class="w-full h-full object-cover" alt="Thumb" />` : `<i data-lucide="image" class="w-4 h-4 text-slate-400"></i>`}
               </div>
             </td>
             <td class="py-3 px-2 w-14 text-center font-semibold text-slate-600">${escapeHtml(activeScene.sceneNumber)}</td>

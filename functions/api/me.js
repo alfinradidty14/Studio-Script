@@ -1,4 +1,12 @@
-import { hashPassword, jsonResponse, verifyPassword } from '../_lib/auth.js';
+import {
+  SESSION_LONG_SEC,
+  buildCookieHeader,
+  computePasswordVersion,
+  createSessionToken,
+  hashPassword,
+  jsonResponse,
+  verifyPassword
+} from '../_lib/auth.js';
 
 export async function onRequestGet(context) {
   const auth = context.data.auth;
@@ -12,6 +20,11 @@ export async function onRequestGet(context) {
 export async function onRequestPost(context) {
   const { request, env } = context;
   const auth = context.data.auth;
+  if (!auth) return jsonResponse({ error: 'Unauthorized.' }, 401);
+  if (auth.isImpersonating) {
+    return jsonResponse({ error: 'Kembali ke akun Admin terlebih dahulu untuk mengubah pengaturan akun.' }, 403);
+  }
+  const isHttps = new URL(request.url).protocol === 'https:';
 
   let body;
   try {
@@ -47,7 +60,16 @@ export async function onRequestPost(context) {
     await env.DB.prepare('UPDATE users SET password_hash = ? WHERE id = ?')
       .bind(nextHash, auth.user.id)
       .run();
-    return jsonResponse({ ok: true });
+    const newPwVer = await computePasswordVersion(nextHash);
+    const refreshedToken = await createSessionToken(
+      { uid: auth.user.id, role: auth.user.role, impUid: null, pwVer: newPwVer, ttlSec: SESSION_LONG_SEC },
+      env
+    );
+    return jsonResponse(
+      { ok: true },
+      200,
+      { 'Set-Cookie': buildCookieHeader(refreshedToken, SESSION_LONG_SEC, isHttps) }
+    );
   }
 
   return jsonResponse({ error: 'Action tidak dikenali.' }, 400);

@@ -10,6 +10,9 @@ import {
 export async function onRequestGet(context) {
   const { env } = context;
   const auth = context.data.auth;
+  if (!auth || auth.user?.role !== 'admin') {
+    return jsonResponse({ error: 'Forbidden. Khusus Super Admin.' }, 403);
+  }
 
   const usersRes = await env.DB.prepare(
     `SELECT u.id, u.username, u.display_name, u.role, u.status, u.created_at, u.last_login_at,
@@ -40,6 +43,9 @@ export async function onRequestGet(context) {
 export async function onRequestPost(context) {
   const { request, env } = context;
   const auth = context.data.auth;
+  if (!auth || auth.user?.role !== 'admin') {
+    return jsonResponse({ error: 'Forbidden. Khusus Super Admin.' }, 403);
+  }
   const isHttps = new URL(request.url).protocol === 'https:';
 
   let body;
@@ -50,6 +56,11 @@ export async function onRequestPost(context) {
   }
 
   const action = String(body?.action || '');
+
+  // Security isolation: while viewing a member's workspace, ONLY stop_impersonate is permitted
+  if (auth.isImpersonating && action !== 'stop_impersonate') {
+    return jsonResponse({ error: 'Kembali ke akun Admin terlebih dahulu untuk menjalankan aksi admin.' }, 403);
+  }
 
   // 1. Generate new single-use Invite / Verification Code
   if (action === 'create_invite') {
@@ -83,10 +94,13 @@ export async function onRequestPost(context) {
       'SELECT id, username, display_name, role FROM users WHERE id = ?'
     ).bind(targetId).first();
     if (!target) return jsonResponse({ error: 'User tidak ditemukan.' }, 404);
+    if (target.role === 'admin' && target.id !== auth.user.id) {
+      return jsonResponse({ error: 'Tidak dapat meng-impersonate akun Admin lain.' }, 403);
+    }
 
     const nextImp = target.id === auth.user.id ? null : target.id;
     const token = await createSessionToken(
-      { uid: auth.user.id, role: auth.user.role, impUid: nextImp, ttlSec: SESSION_LONG_SEC },
+      { uid: auth.user.id, role: auth.user.role, impUid: nextImp, pwVer: auth.pwVer, ttlSec: SESSION_LONG_SEC },
       env
     );
     return jsonResponse(
@@ -99,7 +113,7 @@ export async function onRequestPost(context) {
   // 4. Stop Impersonation -> Return to Admin's own workspace
   if (action === 'stop_impersonate') {
     const token = await createSessionToken(
-      { uid: auth.user.id, role: auth.user.role, impUid: null, ttlSec: SESSION_LONG_SEC },
+      { uid: auth.user.id, role: auth.user.role, impUid: null, pwVer: auth.pwVer, ttlSec: SESSION_LONG_SEC },
       env
     );
     return jsonResponse(
@@ -115,10 +129,13 @@ export async function onRequestPost(context) {
     if (!targetId || targetId === auth.user.id) {
       return jsonResponse({ error: 'Tidak dapat menonaktifkan akun Admin sendiri.' }, 400);
     }
-    const target = await env.DB.prepare('SELECT id, status FROM users WHERE id = ?')
+    const target = await env.DB.prepare('SELECT id, role, status FROM users WHERE id = ?')
       .bind(targetId)
       .first();
     if (!target) return jsonResponse({ error: 'User tidak ditemukan.' }, 404);
+    if (target.role === 'admin') {
+      return jsonResponse({ error: 'Tidak dapat menonaktifkan akun Admin.' }, 403);
+    }
     const nextStatus = target.status === 'active' ? 'suspended' : 'active';
     await env.DB.prepare('UPDATE users SET status = ? WHERE id = ?')
       .bind(nextStatus, targetId)
@@ -133,6 +150,11 @@ export async function onRequestPost(context) {
     if (!targetId || newPw.length < 6) {
       return jsonResponse({ error: 'Password baru minimal 6 karakter.' }, 400);
     }
+    const target = await env.DB.prepare('SELECT id, role FROM users WHERE id = ?').bind(targetId).first();
+    if (!target) return jsonResponse({ error: 'User tidak ditemukan.' }, 404);
+    if (target.role === 'admin') {
+      return jsonResponse({ error: 'Gunakan Pengaturan Akun untuk mengubah password Admin.' }, 403);
+    }
     const pwHash = await hashPassword(newPw);
     await env.DB.prepare('UPDATE users SET password_hash = ? WHERE id = ?')
       .bind(pwHash, targetId)
@@ -145,6 +167,10 @@ export async function onRequestPost(context) {
     const targetId = String(body.userId || '').trim();
     if (!targetId || targetId === auth.user.id) {
       return jsonResponse({ error: 'Tidak dapat menghapus akun Admin sendiri.' }, 400);
+    }
+    const target = await env.DB.prepare('SELECT id, role FROM users WHERE id = ?').bind(targetId).first();
+    if (target && target.role === 'admin') {
+      return jsonResponse({ error: 'Tidak dapat menghapus akun Admin.' }, 403);
     }
     await env.DB.prepare('DELETE FROM workspaces WHERE user_id = ?').bind(targetId).run();
     await env.DB.prepare('DELETE FROM users WHERE id = ?').bind(targetId).run();

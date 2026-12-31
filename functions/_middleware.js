@@ -1,16 +1,21 @@
 import {
   COOKIE_NAME,
+  DEFAULT_ADMIN_USER,
   SESSION_LONG_SEC,
   SESSION_SHORT_SEC,
   bootstrapAdminIfNeeded,
   buildCookieHeader,
+  computePasswordVersion,
   createSessionToken,
   generateRandomId,
   getAuthContext,
   hashPassword,
+  isSameOriginRequest,
   jsonResponse,
   verifyPassword
 } from './_lib/auth.js';
+
+const RESERVED_USERNAMES = new Set(['admin', 'administrator', 'root', 'superadmin', 'system', 'support', 'aphistudio']);
 
 function escapeHtml(str) {
   return String(str || '')
@@ -736,7 +741,10 @@ function htmlResponse(html, status = 200) {
     headers: {
       'Content-Type': 'text/html; charset=utf-8',
       'Cache-Control': 'no-store, private',
-      'X-Robots-Tag': 'noindex, nofollow'
+      'X-Robots-Tag': 'noindex, nofollow',
+      'X-Content-Type-Options': 'nosniff',
+      'X-Frame-Options': 'DENY',
+      'Referrer-Policy': 'same-origin'
     }
   });
 }
@@ -745,6 +753,18 @@ export async function onRequest(context) {
   const { request, env } = context;
   const url = new URL(request.url);
   const isHttps = url.protocol === 'https:';
+
+  let normalizedPath = url.pathname;
+  try {
+    normalizedPath = decodeURIComponent(url.pathname).toLowerCase();
+  } catch {
+    return jsonResponse({ error: 'Malformed URL path.' }, 400);
+  }
+
+  // Cross-Site Request Forgery (CSRF) Origin & Fetch Metadata guard on all mutating requests
+  if (!isSameOriginRequest(request)) {
+    return jsonResponse({ error: 'Forbidden cross-origin request.' }, 403);
+  }
 
   if (!env.DB) {
     return htmlResponse(
@@ -819,8 +839,9 @@ export async function onRequest(context) {
     }
 
     const ttlSec = remember ? SESSION_LONG_SEC : SESSION_SHORT_SEC;
+    const pwVer = await computePasswordVersion(authenticatedUser.password_hash);
     const token = await createSessionToken(
-      { uid: authenticatedUser.id, role: authenticatedUser.role, impUid: null, ttlSec },
+      { uid: authenticatedUser.id, role: authenticatedUser.role, impUid: null, pwVer, ttlSec },
       env
     );
     return new Response(null, {
@@ -865,6 +886,10 @@ export async function onRequest(context) {
     if (!/^[a-z0-9._-]{3,28}$/.test(username)) {
       return failReg('Username harus 3–28 karakter (huruf kecil, angka, titik, atau garis bawah).');
     }
+    const configuredAdminUser = ((env.STUDIO_AUTH_USER && String(env.STUDIO_AUTH_USER).trim()) || DEFAULT_ADMIN_USER).toLowerCase();
+    if (RESERVED_USERNAMES.has(username) || username === configuredAdminUser) {
+      return failReg('Username tersebut tidak tersedia. Pilih username lain.', 400);
+    }
     if (password.length < 6) return failReg('Password minimal 6 karakter.');
     if (password !== passwordConfirm) return failReg('Konfirmasi password tidak cocok.');
 
@@ -901,8 +926,9 @@ export async function onRequest(context) {
        VALUES (?, ?, ?, ?, 'member', 'active', ?, ?)`
     ).bind(userId, username, displayName, pwHash, now, now).run();
 
+    const pwVer = await computePasswordVersion(pwHash);
     const token = await createSessionToken(
-      { uid: userId, role: 'member', impUid: null, ttlSec: SESSION_LONG_SEC },
+      { uid: userId, role: 'member', impUid: null, pwVer, ttlSec: SESSION_LONG_SEC },
       env
     );
     return new Response(null, {
@@ -918,9 +944,9 @@ export async function onRequest(context) {
   // 4. AUTHENTICATION GUARD FOR APP & API
   const auth = await getAuthContext(request, env);
 
-  if (url.pathname.startsWith('/api/')) {
+  if (normalizedPath.startsWith('/api/')) {
     if (!auth) return jsonResponse({ error: 'Unauthorized. Silakan login terlebih dahulu.' }, 401);
-    if (url.pathname.startsWith('/api/admin/') && auth.user.role !== 'admin') {
+    if (normalizedPath.startsWith('/api/admin') && auth.user.role !== 'admin') {
       return jsonResponse({ error: 'Forbidden. Khusus Super Admin.' }, 403);
     }
     context.data.auth = auth;
@@ -938,6 +964,9 @@ export async function onRequest(context) {
   const response = await context.next();
   const secured = new Response(response.body, response);
   secured.headers.set('X-Robots-Tag', 'noindex, nofollow');
+  secured.headers.set('X-Content-Type-Options', 'nosniff');
+  secured.headers.set('X-Frame-Options', 'DENY');
+  secured.headers.set('Referrer-Policy', 'same-origin');
   const ct = secured.headers.get('Content-Type') || '';
   if (ct.includes('text/html')) {
     secured.headers.set('Cache-Control', 'private, no-store');

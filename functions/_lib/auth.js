@@ -80,7 +80,26 @@ export function getSigningSecret(env) {
   if (env.STUDIO_AUTH_SECRET && String(env.STUDIO_AUTH_SECRET).trim()) {
     return String(env.STUDIO_AUTH_SECRET).trim();
   }
-  return `aphi-studio-hmac-v2::${String(env.STUDIO_AUTH_PASS || 'default')}`;
+  if (env.STUDIO_AUTH_PASS && String(env.STUDIO_AUTH_PASS).trim()) {
+    return `aphi-studio-hmac-v2::${String(env.STUDIO_AUTH_PASS)}`;
+  }
+  return null;
+}
+
+export async function computePasswordVersion(passwordHash) {
+  const bytes = await sha256Bytes(`pwv::${String(passwordHash || '')}`);
+  return toBase64Url(bytes).slice(0, 16);
+}
+
+export function isSameOriginRequest(request) {
+  const method = request.method.toUpperCase();
+  if (method === 'GET' || method === 'HEAD' || method === 'OPTIONS') return true;
+  const url = new URL(request.url);
+  const origin = request.headers.get('Origin');
+  if (origin && origin !== url.origin) return false;
+  const secFetchSite = (request.headers.get('Sec-Fetch-Site') || '').toLowerCase();
+  if (secFetchSite && secFetchSite !== 'same-origin' && secFetchSite !== 'none') return false;
+  return true;
 }
 
 async function hmacSign(secret, payload) {
@@ -96,20 +115,23 @@ async function hmacSign(secret, payload) {
   return toBase64Url(new Uint8Array(sig));
 }
 
-export async function createSessionToken({ uid, role, impUid = null, ttlSec = SESSION_LONG_SEC }, env) {
+export async function createSessionToken({ uid, role, impUid = null, pwVer = '', ttlSec = SESSION_LONG_SEC }, env) {
+  const secret = getSigningSecret(env);
+  if (!secret) throw new Error('Signing secret not configured');
   const exp = Math.floor(Date.now() / 1000) + ttlSec;
-  const payloadObj = { uid, role, impUid: impUid || null, exp };
+  const payloadObj = { uid, role, impUid: impUid || null, pwVer: pwVer || '', exp };
   const payloadB64 = toBase64Url(new TextEncoder().encode(JSON.stringify(payloadObj)));
-  const sig = await hmacSign(getSigningSecret(env), payloadB64);
+  const sig = await hmacSign(secret, payloadB64);
   return `${payloadB64}.${sig}`;
 }
 
 export async function parseSessionToken(token, env) {
-  if (!token || typeof token !== 'string') return null;
+  const secret = getSigningSecret(env);
+  if (!secret || !token || typeof token !== 'string') return null;
   const parts = token.split('.');
   if (parts.length !== 2) return null;
   const [payloadB64, sig] = parts;
-  const expectedSig = await hmacSign(getSigningSecret(env), payloadB64);
+  const expectedSig = await hmacSign(secret, payloadB64);
   const valid = await timingSafeEqualStr(sig, expectedSig);
   if (!valid) return null;
 
@@ -186,10 +208,16 @@ export async function getAuthContext(request, env) {
   if (!session) return null;
 
   const user = await env.DB.prepare(
-    'SELECT id, username, display_name, role, status FROM users WHERE id = ?'
+    'SELECT id, username, display_name, password_hash, role, status FROM users WHERE id = ?'
   ).bind(session.uid).first();
 
   if (!user || user.status !== 'active') return null;
+
+  // Instant session invalidation whenever a user's password changes or is reset
+  const expectedPwVer = await computePasswordVersion(user.password_hash);
+  if (!session.pwVer || !(await timingSafeEqualStr(session.pwVer, expectedPwVer))) {
+    return null;
+  }
 
   let effectiveUser = user;
   let isImpersonating = false;
@@ -198,7 +226,7 @@ export async function getAuthContext(request, env) {
     const target = await env.DB.prepare(
       'SELECT id, username, display_name, role, status FROM users WHERE id = ?'
     ).bind(session.impUid).first();
-    if (target) {
+    if (target && target.role !== 'admin') {
       effectiveUser = target;
       isImpersonating = true;
     }
@@ -206,6 +234,7 @@ export async function getAuthContext(request, env) {
 
   return {
     session,
+    pwVer: expectedPwVer,
     user: {
       id: user.id,
       username: user.username,
@@ -247,6 +276,6 @@ export async function bootstrapAdminIfNeeded(inputUser, inputPass, env) {
   ).bind(adminId, expectedUser.toLowerCase(), 'Alfin Raditya', pwHash, now, now).run();
 
   return env.DB.prepare(
-    'SELECT id, username, display_name, role, status FROM users WHERE id = ?'
+    'SELECT id, username, display_name, password_hash, role, status FROM users WHERE id = ?'
   ).bind(adminId).first();
 }
