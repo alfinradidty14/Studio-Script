@@ -575,9 +575,8 @@ function renderAuthHtml({
           </div>
 
           <div class="tile tile-glass">
-            <span class="tile-pill">Cloud Sync</span>
             <div class="tile-script-meta">
-              <strong>APHI STUDIO HUB</strong>
+              <strong>APHI STUDIO</strong>
               Breakdown, Storyboard, Stripboard &amp; Call Sheet.
             </div>
           </div>
@@ -596,9 +595,8 @@ function renderAuthHtml({
               <line x1="8" y1="11.5" x2="13.5" y2="11.5"/>
             </svg>
           </span>
-          <span>Aphi Studio Project</span>
+          <span>Aphi Studio</span>
         </div>
-        <span class="domain-pill">studio.aphistudio.my.id</span>
       </header>
 
       <section class="auth-body">
@@ -610,7 +608,7 @@ function renderAuthHtml({
         <div id="pane-login" class="${isReg ? 'hidden' : ''}">
           <div class="auth-head">
             <h1>Sign In</h1>
-            <p>Masuk ke workspace naskah, breakdown, dan jadwal produksi Anda.</p>
+            <p>Masuk ke workspace produksi Anda.</p>
           </div>
 
           <form method="POST" action="/_studio_auth/login" autocomplete="on" onsubmit="setSubmitting(this, 'Memasuki Studio...')">
@@ -619,20 +617,20 @@ function renderAuthHtml({
             <div class="field">
               <label for="login-username">Username</label>
               <input id="login-username" name="username" type="text" required autocomplete="username"
-                placeholder="alfin" value="${escapeHtml(prefillUser)}" ${!isReg ? 'autofocus' : ''} />
+                placeholder="Username" value="${escapeHtml(prefillUser)}" ${!isReg ? 'autofocus' : ''} />
             </div>
 
             <div class="field">
               <label for="login-password">Password</label>
               <input id="login-password" name="password" type="password" required autocomplete="current-password"
-                class="has-toggle" placeholder="Masukkan password Anda" />
+                class="has-toggle" placeholder="Password" />
               <button type="button" class="toggle-pw" onclick="togglePw('login-password', this)">Show</button>
             </div>
 
             <div class="row-opts">
               <label class="check-label">
                 <input type="checkbox" name="remember" value="1" checked />
-                <span>Tetap masuk selama 30 hari</span>
+                <span>Ingat saya</span>
               </label>
             </div>
 
@@ -642,20 +640,20 @@ function renderAuthHtml({
           <div class="divider">atau</div>
 
           <button type="button" class="btn-secondary-pill" onclick="setAuthTab('register')">
-            Daftar Akun Baru (Pakai Kode Admin)
+            Daftar Akun
           </button>
         </div>
 
-        <!-- PANE 2: SIGN UP WITH ADMIN INVITE CODE -->
+        <!-- PANE 2: SIGN UP -->
         <div id="pane-register" class="${!isReg ? 'hidden' : ''}">
           <div class="auth-head">
             <h1>Sign Up</h1>
-            <p>Buat akun dengan database proyek pribadi menggunakan <strong>Kode Verifikasi</strong> dari Admin.</p>
+            <p>Buat akun baru untuk mulai berkarya.</p>
           </div>
 
-          <form method="POST" action="/_studio_auth/register" autocomplete="off" onsubmit="setSubmitting(this, 'Memverifikasi Kode...')">
+          <form method="POST" action="/_studio_auth/register" autocomplete="off" onsubmit="setSubmitting(this, 'Memproses...')">
             <div class="field">
-              <label for="reg-code">Kode Verifikasi Admin</label>
+              <label for="reg-code">Kode Verifikasi</label>
               <input id="reg-code" name="invite_code" type="text" required class="mono"
                 placeholder="APHI-XXXX-XXXX" value="${escapeHtml(prefillCode)}" ${isReg ? 'autofocus' : ''} />
             </div>
@@ -664,12 +662,12 @@ function renderAuthHtml({
               <div class="field">
                 <label for="reg-name">Nama Lengkap</label>
                 <input id="reg-name" name="display_name" type="text" required
-                  placeholder="Budi Santoso" value="${escapeHtml(prefillName)}" />
+                  placeholder="Nama Lengkap" value="${escapeHtml(prefillName)}" />
               </div>
               <div class="field">
                 <label for="reg-username">Username</label>
                 <input id="reg-username" name="username" type="text" required
-                  placeholder="budi.studio" value="${escapeHtml(prefillUser)}" />
+                  placeholder="Username" value="${escapeHtml(prefillUser)}" />
               </div>
             </div>
 
@@ -687,20 +685,19 @@ function renderAuthHtml({
               </div>
             </div>
 
-            <button type="submit" class="btn-primary" ${setupMissing ? 'disabled' : ''}>Buat Akun Studio</button>
+            <button type="submit" class="btn-primary" ${setupMissing ? 'disabled' : ''}>Sign Up</button>
           </form>
 
           <div class="divider">atau</div>
 
           <button type="button" class="btn-secondary-pill" onclick="setAuthTab('login')">
-            Sudah punya akun? Log In
+            Log In
           </button>
         </div>
       </section>
 
       <footer class="auth-foot">
         <span>&copy; Aphi Studio Production</span>
-        <span class="status-live"><span class="status-dot"></span> Cloudflare D1 Cloud</span>
       </footer>
     </main>
   </div>
