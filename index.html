@@ -906,7 +906,7 @@
 
               <div class="my-1 border-t border-slate-100"></div>
               <a href="/_studio_auth/logout"
-                onclick="if (location.protocol === 'file:') { event.preventDefault(); closeProfileMenu(); showToast('Mode lokal (file://) — tidak perlu Sign Out.'); }"
+                onclick="signOutStudio(event)"
                 class="w-full px-3.5 py-2 text-left text-rose-600 hover:bg-rose-50 flex items-center gap-2.5 font-semibold">
                 <i data-lucide="log-out" class="w-3.5 h-3.5"></i>
                 <span>Sign Out</span>
@@ -2563,6 +2563,12 @@
         <button onclick="loadAdminConsoleData()" class="mb-1.5 px-2.5 py-1 rounded border border-slate-200 bg-white hover:bg-slate-100 text-[11px] font-semibold text-slate-600 flex items-center gap-1">
           <i data-lucide="refresh-cw" class="w-3 h-3"></i><span>Refresh</span>
         </button>
+      </div>
+
+      <!-- Admin Impersonation Lock Notice -->
+      <div id="admin-imp-lock-notice" class="hidden px-5 py-2.5 bg-amber-50 border-b border-amber-200 text-amber-900 text-xs flex items-center justify-between gap-2 flex-shrink-0">
+        <span><strong>Mode Impersonation aktif:</strong> Aksi ubah user &amp; kode dikunci demi keamanan. Kembali ke akun Admin dulu untuk mengelola user.</span>
+        <button onclick="stopAdminImpersonation()" class="px-2.5 py-1 rounded bg-slate-900 text-white text-[11px] font-bold whitespace-nowrap">← Kembali ke Admin</button>
       </div>
 
       <!-- Tab 1: Users & Workspaces -->
@@ -10121,8 +10127,28 @@
       }).join('');
       lucide.createIcons();
     }
+    function getActiveAccountDisplayName() {
+      const eff = window.__cloudSession?.effectiveUser;
+      if (eff && (eff.displayName || eff.username)) return eff.displayName || eff.username;
+      return 'Alfin Raditya';
+    }
+
+    function getActiveAccountOrgName() {
+      const eff = window.__cloudSession?.effectiveUser;
+      if (eff && eff.role !== 'admin') return eff.displayName || eff.username;
+      return 'Aphi Studio Production';
+    }
+
     function openNewProjectModal() {
+      const defaultAuthor = getActiveAccountDisplayName();
+      const defaultOrg = getActiveAccountOrgName();
       document.getElementById('np-title').value = '';
+      const cl = document.getElementById('np-client');
+      const dr = document.getElementById('np-director');
+      const dp = document.getElementById('np-dop');
+      if (cl) cl.value = defaultOrg;
+      if (dr) dr.value = defaultAuthor;
+      if (dp) dp.value = defaultAuthor;
       document.getElementById('new-project-modal').classList.remove('hidden');
       setTimeout(() => document.getElementById('np-title').focus(), 40);
     }
@@ -10134,10 +10160,12 @@
     function submitNewProjectModal() {
       const name = document.getElementById('np-title').value.trim();
       if (!name) { showToast('Masukkan nama Project terlebih dahulu!'); return; }
+      const defaultAuthor = getActiveAccountDisplayName();
+      const defaultOrg = getActiveAccountOrgName();
       const category = document.getElementById('np-category').value;
-      const client = document.getElementById('np-client').value.trim() || 'Aphi Studio Production';
-      const director = document.getElementById('np-director').value.trim() || 'Alfin Raditya';
-      const dop = document.getElementById('np-dop').value.trim() || 'Alfin Raditya';
+      const client = document.getElementById('np-client').value.trim() || defaultOrg;
+      const director = document.getElementById('np-director').value.trim() || defaultAuthor;
+      const dop = document.getElementById('np-dop').value.trim() || defaultAuthor;
 
       const newProjId = 'proj_' + Date.now();
       const newDraftId = 'draft_' + Date.now();
@@ -10188,7 +10216,7 @@
         version: 'v' + num,
         revColor: 'white',
         title: title.trim().toUpperCase(),
-        author: proj.director || 'Alfin Raditya',
+        author: proj.director || getActiveAccountDisplayName(),
         createdAt: 'Today',
         lastSaved: 'Just now',
         synced: false,
@@ -10942,6 +10970,30 @@
       if (m) m.classList.add('hidden');
     }
 
+    async function signOutStudio(event) {
+      if (event) event.preventDefault();
+      closeProfileMenu();
+      if (location.protocol === 'file:') {
+        showToast('Mode lokal (file://) — tidak perlu Sign Out.');
+        return;
+      }
+      try {
+        if (window.__cloudSyncReady && window.__cloudSession) {
+          if (state.currentView === 'editor') saveStateFromDOM();
+          clearTimeout(__cloudSaveTimer);
+          await pushWorkspaceToCloud(false);
+        }
+        // Clear cached localStorage keys so another user on this browser never sees stale data
+        const toRemove = [];
+        for (let i = 0; i < localStorage.length; i++) {
+          const k = localStorage.key(i);
+          if (k && (k === STORAGE_KEY || k.startsWith(`${STORAGE_KEY}__`))) toRemove.push(k);
+        }
+        toRemove.forEach((k) => localStorage.removeItem(k));
+      } catch {}
+      window.location.href = '/_studio_auth/logout';
+    }
+
     async function manualCloudSyncNow() {
       if (location.protocol === 'file:') {
         showToast('Mode lokal (file://) — Cloud Sync aktif di studio.aphistudio.my.id.');
@@ -10955,6 +11007,10 @@
     function openAccountSettingsModal() {
       if (location.protocol === 'file:' || !window.__cloudSession) {
         showToast('Pengaturan akun hanya tersedia saat login di server studio.aphistudio.my.id.');
+        return;
+      }
+      if (window.__cloudSession.isImpersonating) {
+        showToast('Kembali ke akun Admin terlebih dahulu untuk mengubah pengaturan akun Anda.');
         return;
       }
       const modal = document.getElementById('account-settings-modal');
@@ -11080,6 +11136,14 @@
         if (ws.hasCloudData && ws.data && Array.isArray(ws.data.projects) && ws.data.projects.length > 0) {
           state = ws.data;
           state.projects.forEach(ensureProjectModules);
+          // Validate activeProjectId & activeDraftId after cloud hydrate to prevent stale-reference crashes
+          const validProj = state.projects.find((p) => p.id === state.activeProjectId) || state.projects[0];
+          state.activeProjectId = validProj.id;
+          const validDraft = (validProj.drafts || []).find((d) => d.id === state.activeDraftId) || validProj.drafts?.[0];
+          if (validDraft) state.activeDraftId = validDraft.id;
+          activeBreakdownSceneIdx = 0;
+          activeVisualizeSceneIdx = 0;
+          writerHistoryMap = {};
           window.__cloudSyncReady = true;
           try {
             localStorage.setItem(`${STORAGE_KEY}__${me.effectiveUser.id}`, JSON.stringify(state));
@@ -11092,10 +11156,14 @@
             // Migrate Alfin's existing localStorage workspace into D1 automatically
             window.__cloudSyncReady = true;
             await pushWorkspaceToCloud(false);
+            switchView(state.currentView || 'projects', true);
             showToast('Workspace Admin berhasil disinkronkan ke server Cloudflare D1!');
           } else {
             // Isolated fresh starter workspace for new member account
             state = buildStarterStateForMember(me.effectiveUser);
+            activeBreakdownSceneIdx = 0;
+            activeVisualizeSceneIdx = 0;
+            writerHistoryMap = {};
             window.__cloudSyncReady = true;
             saveStateToStorage();
             await pushWorkspaceToCloud(false);
@@ -11156,12 +11224,16 @@
         const payload = await res.json();
         const users = payload.users || [];
         const invites = payload.invites || [];
+        const lockedByImp = !!payload.impersonatingUserId;
+        const lockBanner = document.getElementById('admin-imp-lock-notice');
+        if (lockBanner) lockBanner.classList.toggle('hidden', !lockedByImp);
 
         if (usersEl) {
           usersEl.innerHTML = users.map((u) => {
             const isSelf = u.id === payload.currentUserId;
             const isImp = u.id === payload.impersonatingUserId;
             const isSusp = u.status !== 'active';
+            const disAttr = lockedByImp ? 'disabled class="opacity-40 cursor-not-allowed ' : 'class="';
             return `
               <div class="p-3.5 rounded-lg border ${isImp ? 'border-amber-400 bg-amber-50/50' : 'border-slate-200 bg-white'} flex flex-wrap items-center justify-between gap-3">
                 <div class="flex items-center gap-3 min-w-0">
@@ -11183,12 +11255,12 @@
                 </div>
                 <div class="flex items-center gap-1.5 flex-shrink-0">
                   ${!isSelf ? `
-                    <button onclick="adminImpersonateUser('${escapeHtml(u.id)}')" class="px-2.5 py-1.5 rounded bg-[#4361ee] hover:bg-[#3451d6] text-white font-semibold text-[11px]">
+                    <button onclick="adminImpersonateUser('${escapeHtml(u.id)}')" ${disAttr}px-2.5 py-1.5 rounded bg-[#4361ee] hover:bg-[#3451d6] text-white font-semibold text-[11px]">
                       ${isImp ? 'Sedang Aktif' : 'Buka Workspace'}
                     </button>
-                    <button onclick="adminResetUserPassword('${escapeHtml(u.id)}', '${escapeHtml(u.username)}')" class="px-2 py-1.5 rounded border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 font-semibold text-[11px]">Reset PW</button>
-                    <button onclick="adminToggleUserStatus('${escapeHtml(u.id)}')" class="px-2 py-1.5 rounded border border-slate-200 bg-white hover:bg-amber-50 text-slate-700 font-semibold text-[11px]">${isSusp ? 'Aktifkan' : 'Suspend'}</button>
-                    <button onclick="adminDeleteUser('${escapeHtml(u.id)}', '${escapeHtml(u.username)}')" class="px-2 py-1.5 rounded border border-rose-200 bg-white hover:bg-rose-50 text-rose-600 font-semibold text-[11px]">Hapus</button>
+                    <button onclick="adminResetUserPassword('${escapeHtml(u.id)}', '${escapeHtml(u.username)}')" ${disAttr}px-2 py-1.5 rounded border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 font-semibold text-[11px]">Reset PW</button>
+                    <button onclick="adminToggleUserStatus('${escapeHtml(u.id)}')" ${disAttr}px-2 py-1.5 rounded border border-slate-200 bg-white hover:bg-amber-50 text-slate-700 font-semibold text-[11px]">${isSusp ? 'Aktifkan' : 'Suspend'}</button>
+                    <button onclick="adminDeleteUser('${escapeHtml(u.id)}', '${escapeHtml(u.username)}')" ${disAttr}px-2 py-1.5 rounded border border-rose-200 bg-white hover:bg-rose-50 text-rose-600 font-semibold text-[11px]">Hapus</button>
                   ` : `
                     ${payload.impersonatingUserId ? `<button onclick="stopAdminImpersonation()" class="px-2.5 py-1.5 rounded bg-slate-900 text-white font-semibold text-[11px]">Kembali ke Akun Ini</button>` : `<span class="text-[11px] font-semibold text-emerald-600 px-2">Akun Super Admin</span>`}
                   `}
@@ -11253,11 +11325,13 @@
     }
 
     async function deleteAdminInviteCode(code) {
-      await fetch('/api/admin/users', {
+      const res = await fetch('/api/admin/users', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ action: 'delete_invite', code })
       });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) { showToast(data.error || 'Gagal menghapus kode.'); return; }
       loadAdminConsoleData();
     }
 
@@ -11269,10 +11343,11 @@
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ action: 'impersonate', userId })
       });
+      const data = await res.json().catch(() => ({}));
       if (res.ok) {
         location.reload();
       } else {
-        showToast('Gagal membuka workspace user.');
+        showToast(data.error || 'Gagal membuka workspace user.');
       }
     }
 
@@ -11293,9 +11368,12 @@
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ action: 'toggle_status', userId })
       });
+      const data = await res.json().catch(() => ({}));
       if (res.ok) {
         showToast('Status akun berhasil diperbarui.');
         loadAdminConsoleData();
+      } else {
+        showToast(data.error || 'Gagal mengubah status akun.');
       }
     }
 
@@ -11307,8 +11385,9 @@
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ action: 'reset_password', userId, newPassword: newPw })
       });
+      const data = await res.json().catch(() => ({}));
       if (res.ok) showToast(`Password @${username} berhasil di-reset!`);
-      else showToast('Gagal mereset password.');
+      else showToast(data.error || 'Gagal mereset password.');
     }
 
     async function adminDeleteUser(userId, username) {
@@ -11318,9 +11397,12 @@
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ action: 'delete_user', userId })
       });
+      const data = await res.json().catch(() => ({}));
       if (res.ok) {
         showToast(`Akun @${username} telah dihapus.`);
         loadAdminConsoleData();
+      } else {
+        showToast(data.error || 'Gagal menghapus akun.');
       }
     }
 
@@ -11335,8 +11417,11 @@
       applySidebarCollapseUI();
       setupSheetEvents();
       setupSketchCanvasEvents();
-      switchView(state.currentView || 'projects', true);
-      initCloudSessionAndSync();
+      if (location.protocol === 'file:') {
+        switchView(state.currentView || 'projects', true);
+      } else {
+        initCloudSessionAndSync();
+      }
     });
   </script>
 </body>
