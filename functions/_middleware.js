@@ -5,13 +5,16 @@ import {
   SESSION_SHORT_SEC,
   bootstrapAdminIfNeeded,
   buildCookieHeader,
+  clearFailedAuthAttempts,
   computePasswordVersion,
   createSessionToken,
   generateRandomId,
   getAuthContext,
   hashPassword,
+  isRateLimited,
   isSameOriginRequest,
   jsonResponse,
+  recordFailedAuthAttempt,
   verifyPassword
 } from './_lib/auth.js';
 
@@ -789,6 +792,15 @@ export async function onRequest(context) {
 
   // 2. LOGIN SUBMISSION
   if (url.pathname === '/_studio_auth/login' && request.method === 'POST') {
+    if (await isRateLimited(request, env)) {
+      return htmlResponse(
+        renderAuthHtml({
+          errorMsg: 'Terlalu banyak percobaan gagal. Silakan tunggu 10 menit sebelum mencoba kembali.'
+        }),
+        429
+      );
+    }
+
     let form;
     try {
       form = await request.formData();
@@ -830,6 +842,7 @@ export async function onRequest(context) {
     }
 
     if (!authenticatedUser) {
+      await recordFailedAuthAttempt(request, env);
       return htmlResponse(
         renderAuthHtml({
           errorMsg: 'Username atau password salah. Silakan coba lagi.',
@@ -839,6 +852,8 @@ export async function onRequest(context) {
         401
       );
     }
+
+    await clearFailedAuthAttempts(request, env);
 
     const ttlSec = remember ? SESSION_LONG_SEC : SESSION_SHORT_SEC;
     const pwVer = await computePasswordVersion(authenticatedUser.password_hash);
@@ -858,6 +873,16 @@ export async function onRequest(context) {
 
   // 3. MEMBER REGISTRATION WITH ADMIN INVITE CODE
   if (url.pathname === '/_studio_auth/register' && request.method === 'POST') {
+    if (await isRateLimited(request, env)) {
+      return htmlResponse(
+        renderAuthHtml({
+          mode: 'register',
+          errorMsg: 'Terlalu banyak percobaan kode tidak valid. Silakan tunggu 10 menit.'
+        }),
+        429
+      );
+    }
+
     let form;
     try {
       form = await request.formData();
@@ -899,9 +924,16 @@ export async function onRequest(context) {
       'SELECT code, used_by, expires_at FROM invite_codes WHERE UPPER(code) = ?'
     ).bind(code).first();
 
-    if (!invite) return failReg('Kode verifikasi tidak valid atau tidak ditemukan.', 403);
-    if (invite.used_by) return failReg('Kode verifikasi ini sudah pernah digunakan.', 403);
+    if (!invite) {
+      await recordFailedAuthAttempt(request, env);
+      return failReg('Kode verifikasi tidak valid atau tidak ditemukan.', 403);
+    }
+    if (invite.used_by) {
+      await recordFailedAuthAttempt(request, env);
+      return failReg('Kode verifikasi ini sudah pernah digunakan.', 403);
+    }
     if (invite.expires_at && new Date(invite.expires_at).getTime() < Date.now()) {
+      await recordFailedAuthAttempt(request, env);
       return failReg('Kode verifikasi sudah kedaluwarsa. Minta kode baru ke Admin.', 403);
     }
 
@@ -928,6 +960,7 @@ export async function onRequest(context) {
        VALUES (?, ?, ?, ?, 'member', 'active', ?, ?)`
     ).bind(userId, username, displayName, pwHash, now, now).run();
 
+    await clearFailedAuthAttempts(request, env);
     const pwVer = await computePasswordVersion(pwHash);
     const token = await createSessionToken(
       { uid: userId, role: 'member', impUid: null, pwVer, ttlSec: SESSION_LONG_SEC },

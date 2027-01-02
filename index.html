@@ -3333,7 +3333,23 @@
         .replace(/&/g, '&amp;')
         .replace(/</g, '&lt;')
         .replace(/>/g, '&gt;')
-        .replace(/"/g, '&quot;');
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    function escapeJsAttr(str) {
+      const jsSafe = String(str || '')
+        .replace(/\\/g, '\\\\')
+        .replace(/'/g, "\\'")
+        .replace(/\r/g, '\\r')
+        .replace(/\n/g, '\\n');
+      return escapeHtml(jsSafe);
+    }
+
+    function safeExternalUrl(rawUrl, fallbackUrl = '#') {
+      const s = String(rawUrl || '').trim();
+      if (/^https?:\/\/[^\s"'<>]+$/i.test(s)) return s;
+      return fallbackUrl;
     }
 
 
@@ -4622,10 +4638,16 @@
       renderWriterOutlineTab();
     }
 
-    function insertBeatIntoScript(idx) {
+    function insertBeatIntoScript(idxOrId) {
       const draft = getActiveDraft();
-      const bt = draft?.outlineBeats?.[idx];
-      if (!draft || !bt) return;
+      if (!draft || !Array.isArray(draft.outlineBeats)) return;
+      const bt = typeof idxOrId === 'number'
+        ? draft.outlineBeats[idxOrId]
+        : (draft.outlineBeats.find(b => b.id === idxOrId) || draft.outlineBeats[idxOrId]);
+      if (!bt) return;
+      if (state.currentView !== 'editor') {
+        switchView('editor', true);
+      }
       pushWriterHistory();
       if (draft.scriptMode === 'av') {
         if (!Array.isArray(draft.avSegments) || !draft.avSegments.length) {
@@ -7442,20 +7464,42 @@
       document.getElementById('bd-active-scene-meta').innerHTML = `${activeScene.intExt} • ${activeScene.dayNight} • Page Count: <strong>${formatEighths(activeScene.eighths)} pgs</strong>`;
 
       let scriptHtml = `<div class="font-bold uppercase bg-slate-100 px-2 py-1 mb-4">${escapeHtml(activeScene.heading)}</div>`;
+      const tagSpecs = [];
+      SB_CATEGORIES.forEach(cat => {
+        (activeScene.elements[cat.id] || []).forEach(itemRaw => {
+          const pureName = itemRaw.replace(/\s*\(x\d+\)$/i, '').trim();
+          if (pureName) tagSpecs.push({ name: pureName, lower: pureName.toLowerCase(), cat });
+        });
+      });
+      // Sort longest first so multi-word props/cast match before shorter substrings, and tokenize in ONE pass (prevents corrupting <span> attributes!)
+      tagSpecs.sort((a, b) => b.name.length - a.name.length);
+      const combinedTagRegex = tagSpecs.length
+        ? new RegExp(`(${tagSpecs.map(t => t.name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|')})`, 'gi')
+        : null;
+
+      const highlightTags = (rawStr) => {
+        const src = String(rawStr || '');
+        if (!combinedTagRegex || !src) return escapeHtml(src);
+        let out = '';
+        let lastIdx = 0;
+        combinedTagRegex.lastIndex = 0;
+        let m;
+        while ((m = combinedTagRegex.exec(src)) !== null) {
+          out += escapeHtml(src.slice(lastIdx, m.index));
+          const matchedText = m[0];
+          const spec = tagSpecs.find(t => t.lower === matchedText.toLowerCase());
+          if (spec) {
+            out += `<span class="sb-tag-mark" style="background:${spec.cat.bg}; color:${spec.cat.color}" title="${escapeHtml(spec.cat.label)}">${escapeHtml(matchedText)}</span>`;
+          } else {
+            out += escapeHtml(matchedText);
+          }
+          lastIdx = m.index + matchedText.length;
+        }
+        out += escapeHtml(src.slice(lastIdx));
+        return out;
+      };
+
       activeScene.blocks.forEach(b => {
-        const highlightTags = (rawStr) => {
-          let html = escapeHtml(rawStr || '');
-          SB_CATEGORIES.forEach(cat => {
-            (activeScene.elements[cat.id] || []).forEach(itemRaw => {
-              const pureName = itemRaw.replace(/\s*\(x\d+\)$/i, '').trim();
-              if (!pureName) return;
-              const escaped = pureName.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-              const regex = new RegExp(`(${escaped})`, 'gi');
-              html = html.replace(regex, `<span class="sb-tag-mark" style="background:${cat.bg}; color:${cat.color}" title="${cat.label}">$1</span>`);
-            });
-          });
-          return html;
-        };
 
         if (b.type === 'dual') {
           const l = b.left || {};
@@ -7747,7 +7791,7 @@
                     <span class="text-[9.5px] font-extrabold uppercase px-1.5 py-0.5 rounded bg-amber-100 text-amber-800">${escapeHtml(bt.act || 'BEAT')}</span>
                     <div class="font-semibold text-slate-800 mt-1">${escapeHtml(bt.title)}</div>
                   </div>
-                  <button onclick="insertBeatIntoScript('${bt.id}'); openPhaseTool('write','screenplay');" title="Send Beat to Screenplay" class="text-[10.5px] font-bold text-[#4361ee] hover:underline flex-shrink-0">+ Script</button>
+                  <button onclick="insertBeatIntoScript('${escapeJsAttr(bt.id)}')" title="Send Beat to Screenplay" class="text-[10.5px] font-bold text-[#4361ee] hover:underline flex-shrink-0">+ Script</button>
                 </div>
               `).join('') : '<div class="text-xs text-slate-400 italic py-4">No beats yet. Add story beats in the Outline tab.</div>'}
             </div>
@@ -7871,10 +7915,10 @@
           <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
             ${media.map(m => `
               <div class="group rounded-md border border-[#e5e8ef] overflow-hidden bg-white shadow-2xs">
-                <img src="${m.dataUrl}" class="w-full h-44 object-cover bg-slate-900" alt="Moodboard" />
+                ${safeImageSrc(m.dataUrl) ? `<img src="${safeImageSrc(m.dataUrl)}" class="w-full h-44 object-cover bg-slate-900" alt="Moodboard" />` : '<div class="w-full h-44 bg-slate-900"></div>'}
                 <div class="px-3 py-2 flex items-center justify-between text-xs">
                   <span class="font-semibold text-slate-700 truncate">${escapeHtml(m.caption || 'Visual Reference')}</span>
-                  <button onclick="deleteBinderMedia('${m.id}'); renderVisualizeView();" class="text-slate-400 hover:text-rose-600 font-bold">×</button>
+                  <button onclick="deleteBinderMedia('${escapeJsAttr(m.id)}'); renderVisualizeView();" class="text-slate-400 hover:text-rose-600 font-bold">×</button>
                 </div>
               </div>
             `).join('')}
@@ -8108,9 +8152,11 @@
         : 'px-2 py-1 rounded border border-slate-300 bg-white text-slate-700 font-semibold';
     }
 
-    function resetSketchCanvasSlate(dataUrl = '') {
+    function resetSketchCanvasSlate(dataUrl = '', markUserEdited = false) {
       const canvas = document.getElementById('sm-sketch-canvas');
       if (!canvas) return;
+      canvas.dataset.origImage = safeImageSrc(dataUrl);
+      canvas.dataset.userEdited = markUserEdited ? '1' : '0';
       const ctx = canvas.getContext('2d');
       ctx.fillStyle = '#181b22';
       ctx.fillRect(0, 0, canvas.width, canvas.height);
@@ -8123,15 +8169,12 @@
         ctx.beginPath(); ctx.moveTo(0, canvas.height * r); ctx.lineTo(canvas.width, canvas.height * r); ctx.stroke();
       });
 
-      if (dataUrl) {
+      if (canvas.dataset.origImage) {
         const img = new Image();
         img.onload = () => {
           ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
-          canvas.dataset.dirty = '1';
         };
-        img.src = dataUrl;
-      } else {
-        delete canvas.dataset.dirty;
+        img.src = canvas.dataset.origImage;
       }
     }
 
@@ -8172,7 +8215,7 @@
 
       canvas.addEventListener('pointerdown', (e) => {
         isSketchDrawing = true;
-        canvas.dataset.dirty = '1';
+        canvas.dataset.userEdited = '1';
         sketchStartPt = getPt(e);
         sketchSnapshot = ctx.getImageData(0, 0, canvas.width, canvas.height);
         if (sketchTool === 'pen') {
@@ -8208,7 +8251,7 @@
       el.innerHTML = SHOT_GEAR_LIST.map(g => {
         const active = editingShotGear.includes(g);
         return `
-          <button type="button" onclick="toggleModalGearTag('${escapeHtml(g)}')"
+          <button type="button" onclick="toggleModalGearTag('${escapeJsAttr(g)}')"
             class="px-2.5 py-1 rounded-full text-[11px] font-semibold border transition ${active ? 'bg-[#0066ff] text-white border-[#0066ff]' : 'bg-white text-slate-600 border-slate-300 hover:bg-slate-50'}">
             ${escapeHtml(g)}
           </button>
@@ -8289,7 +8332,7 @@
       if (!file) return;
       const reader = new FileReader();
       reader.onload = (e) => {
-        resetSketchCanvasSlate(e.target.result);
+        resetSketchCanvasSlate(e.target.result, true);
         document.getElementById('sm-img-status').textContent = 'Frame terpasang! Anda dapat menggambar panah blocking langsung di atas gambar ini.';
       };
       reader.readAsDataURL(file);
@@ -8301,8 +8344,10 @@
       if (!scene) return;
 
       const canvas = document.getElementById('sm-sketch-canvas');
-      const finalImg = canvas && canvas.dataset.dirty === '1'
-        ? canvas.toDataURL('image/jpeg', 0.76)
+      const finalImg = canvas
+        ? (canvas.dataset.userEdited === '1'
+            ? canvas.toDataURL('image/jpeg', 0.80)
+            : (canvas.dataset.origImage || ''))
         : '';
 
       const payload = {
@@ -9235,22 +9280,22 @@
                   <td class="py-2.5 px-3 font-bold text-slate-900">${escapeHtml(charName)}</td>
                   <td class="py-2 px-3">
                     <input type="text" value="${escapeHtml(castActors[charName] || '')}" placeholder="Assign actor name..."
-                      onchange="updateCastActorName('${escapeHtml(charName)}', this.value)"
+                      onchange="updateCastActorName('${escapeJsAttr(charName)}', this.value)"
                       class="w-full px-2.5 py-1 rounded border border-slate-200 focus:border-[#4361ee] focus:outline-none" />
                   </td>
                   <td class="py-2 px-3">
                     <input type="text" value="${escapeHtml(cm.phone || '')}" placeholder="Phone / WhatsApp"
-                      onchange="updateCastMetaField('${escapeHtml(charName)}', 'phone', this.value)"
+                      onchange="updateCastMetaField('${escapeJsAttr(charName)}', 'phone', this.value)"
                       class="w-full px-2.5 py-1 rounded border border-slate-200 font-mono text-[11px] focus:border-[#4361ee] focus:outline-none" />
                   </td>
                   <td class="py-2 px-3">
                     <input type="time" value="${escapeHtml(cm.hmuCall || '05:45')}"
-                      onchange="updateCastMetaField('${escapeHtml(charName)}', 'hmuCall', this.value)"
+                      onchange="updateCastMetaField('${escapeJsAttr(charName)}', 'hmuCall', this.value)"
                       class="w-full px-2 py-1 rounded border border-slate-200 font-mono text-[11px]" />
                   </td>
                   <td class="py-2 px-3">
                     <input type="time" value="${escapeHtml(cm.setCall || '07:00')}"
-                      onchange="updateCastMetaField('${escapeHtml(charName)}', 'setCall', this.value)"
+                      onchange="updateCastMetaField('${escapeJsAttr(charName)}', 'setCall', this.value)"
                       class="w-full px-2 py-1 rounded border border-slate-200 font-mono text-[11px] font-bold text-[#4361ee]" />
                   </td>
                   <td class="py-2.5 px-3 font-mono text-center text-slate-600">${scNums.join(', ')}</td>
@@ -9384,9 +9429,8 @@
 
       document.getElementById('locations-grid').innerHTML = locs.map(loc => {
         const linkedScenes = scenes.filter(s => (s.location || '').toUpperCase() === (loc.setName || '').toUpperCase());
-        const mapHref = loc.mapsUrl?.trim()
-          ? loc.mapsUrl.trim()
-          : `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(loc.address || loc.realName || loc.setName)}`;
+        const defaultMapsQuery = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(loc.address || loc.realName || loc.setName)}`;
+        const mapHref = safeExternalUrl(loc.mapsUrl, defaultMapsQuery);
         const statusColor = loc.permitStatus === 'Locked'
           ? 'bg-emerald-100 text-emerald-800 border-emerald-300'
           : loc.permitStatus === 'Permit Pending'
@@ -9396,10 +9440,10 @@
         return `
           <div class="bg-white rounded-lg border border-slate-200 shadow-2xs overflow-hidden flex flex-col justify-between text-xs">
             <div>
-              ${loc.photo ? `
+              ${safeImageSrc(loc.photo) ? `
                 <div class="h-40 bg-slate-900 relative">
-                  <img src="${loc.photo}" class="w-full h-full object-cover" alt="Location Recce" />
-                  <button onclick="updateLocationField('${loc.id}', 'photo', ''); renderLocationsView();" class="absolute top-2 right-2 px-2 py-1 rounded bg-black/70 text-white text-[10px]">Hapus Foto</button>
+                  <img src="${safeImageSrc(loc.photo)}" class="w-full h-full object-cover" alt="Location Recce" />
+                  <button onclick="updateLocationField('${escapeJsAttr(loc.id)}', 'photo', ''); renderLocationsView();" class="absolute top-2 right-2 px-2 py-1 rounded bg-black/70 text-white text-[10px]">Hapus Foto</button>
                 </div>
               ` : ''}
               <div class="px-5 py-3.5 border-b border-slate-100 bg-slate-50/70 flex items-center justify-between gap-2">
@@ -9585,10 +9629,10 @@
       document.getElementById('binder-media-count').textContent = `${media.length} frames`;
       document.getElementById('binder-media-grid').innerHTML = media.length ? media.map(m => `
         <div class="rounded-lg border border-slate-200 overflow-hidden bg-slate-50 flex flex-col justify-between">
-          <img src="${m.dataUrl}" class="w-full h-36 object-cover bg-slate-900" alt="Moodboard" />
+          ${safeImageSrc(m.dataUrl) ? `<img src="${safeImageSrc(m.dataUrl)}" class="w-full h-36 object-cover bg-slate-900" alt="Moodboard" />` : '<div class="w-full h-36 bg-slate-900"></div>'}
           <div class="p-2.5 flex items-center justify-between gap-2 text-xs">
             <span class="font-semibold text-slate-700 truncate">${escapeHtml(m.caption || 'Reference')}</span>
-            <button onclick="deleteBinderMedia('${m.id}')" class="text-rose-600 font-bold">×</button>
+            <button onclick="deleteBinderMedia('${escapeJsAttr(m.id)}')" class="text-rose-600 font-bold">×</button>
           </div>
         </div>
       `).join('') : `
@@ -9996,7 +10040,7 @@
                     <td class="py-2.5 pr-2 font-mono font-bold text-slate-600">${castIds[charName] || '-'}</td>
                     <td class="py-2 px-2">
                       <input type="text" value="${escapeHtml(castActors[charName] || '')}" placeholder="Assign talent..."
-                        onchange="updateCastActorName('${escapeHtml(charName)}', this.value)"
+                        onchange="updateCastActorName('${escapeJsAttr(charName)}', this.value)"
                         class="w-full px-1.5 py-0.5 rounded border border-transparent hover:border-slate-200 focus:border-[#4361ee] focus:outline-none" />
                     </td>
                     <td class="py-2.5 px-2 font-bold text-slate-900">${escapeHtml(charName)}</td>
@@ -11094,18 +11138,53 @@
       return fresh;
     }
 
-    async function pushWorkspaceToCloud(keepalive = false) {
+    let __isSavingCloud = false;
+    let __pendingCloudResave = false;
+    let __cloudConflictPaused = false;
+    window.__cloudLastUpdatedAt = null;
+
+    async function pushWorkspaceToCloud(keepalive = false, forceOverwrite = false) {
       if (!window.__cloudSyncReady || !window.__cloudSession) return;
+      if (__cloudConflictPaused && !forceOverwrite) return;
+      if (__isSavingCloud && !keepalive) {
+        __pendingCloudResave = true;
+        return;
+      }
+      __isSavingCloud = true;
       setCloudSyncStatus('Saving...', 'bg-amber-400 animate-pulse');
       try {
+        const bodyStr = JSON.stringify({
+          data: state,
+          baseUpdatedAt: window.__cloudLastUpdatedAt,
+          force: forceOverwrite
+        });
+        // Browser spec caps fetch keepalive payloads at 64 KB; fall back to normal fetch if larger
+        const safeKeepalive = keepalive && bodyStr.length < 58000;
         const res = await fetch('/api/workspace', {
           method: 'PUT',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ data: state }),
-          keepalive
+          body: bodyStr,
+          keepalive: safeKeepalive
         });
         if (res.status === 401) {
           location.reload();
+          return;
+        }
+        if (res.status === 409) {
+          __cloudConflictPaused = true;
+          setCloudSyncStatus('Conflict!', 'bg-rose-500');
+          const loadLatest = confirm(
+            'Terdeteksi versi lebih baru dari tab/perangkat lain di Cloud!\n\n' +
+            'Klik OK untuk memuat versi terbaru dari Cloud (direkomendasikan).\n' +
+            'Klik Cancel jika Anda ingin menimpa Cloud dengan versi di layar ini.'
+          );
+          if (loadLatest) {
+            location.reload();
+          } else {
+            __cloudConflictPaused = false;
+            __isSavingCloud = false;
+            await pushWorkspaceToCloud(false, true);
+          }
           return;
         }
         if (!res.ok) {
@@ -11114,9 +11193,18 @@
           if (err.error) showToast(err.error);
           return;
         }
+        const okJson = await res.json().catch(() => ({}));
+        if (okJson.updatedAt) window.__cloudLastUpdatedAt = okJson.updatedAt;
+        __cloudConflictPaused = false;
         setCloudSyncStatus('Cloud Synced', 'bg-emerald-500');
       } catch {
         setCloudSyncStatus('Offline', 'bg-amber-500');
+      } finally {
+        __isSavingCloud = false;
+        if (__pendingCloudResave && !__cloudConflictPaused) {
+          __pendingCloudResave = false;
+          pushWorkspaceToCloud(false);
+        }
       }
     }
 
@@ -11303,6 +11391,7 @@
 
         if (ws.hasCloudData && ws.data && Array.isArray(ws.data.projects) && ws.data.projects.length > 0) {
           state = ws.data;
+          window.__cloudLastUpdatedAt = ws.updatedAt || null;
           state.projects.forEach(ensureProjectModules);
           // Validate activeProjectId & activeDraftId after cloud hydrate to prevent stale-reference crashes
           const validProj = state.projects.find((p) => p.id === state.activeProjectId) || state.projects[0];
@@ -11423,12 +11512,12 @@
                 </div>
                 <div class="flex items-center gap-1.5 flex-shrink-0">
                   ${!isSelf ? `
-                    <button onclick="adminImpersonateUser('${escapeHtml(u.id)}')" ${disAttr}px-2.5 py-1.5 rounded bg-[#4361ee] hover:bg-[#3451d6] text-white font-semibold text-[11px]">
+                    <button onclick="adminImpersonateUser('${escapeJsAttr(u.id)}')" ${disAttr}px-2.5 py-1.5 rounded bg-[#4361ee] hover:bg-[#3451d6] text-white font-semibold text-[11px]">
                       ${isImp ? 'Sedang Aktif' : 'Buka Workspace'}
                     </button>
-                    <button onclick="adminResetUserPassword('${escapeHtml(u.id)}', '${escapeHtml(u.username)}')" ${disAttr}px-2 py-1.5 rounded border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 font-semibold text-[11px]">Reset PW</button>
-                    <button onclick="adminToggleUserStatus('${escapeHtml(u.id)}')" ${disAttr}px-2 py-1.5 rounded border border-slate-200 bg-white hover:bg-amber-50 text-slate-700 font-semibold text-[11px]">${isSusp ? 'Aktifkan' : 'Suspend'}</button>
-                    <button onclick="adminDeleteUser('${escapeHtml(u.id)}', '${escapeHtml(u.username)}')" ${disAttr}px-2 py-1.5 rounded border border-rose-200 bg-white hover:bg-rose-50 text-rose-600 font-semibold text-[11px]">Hapus</button>
+                    <button onclick="adminResetUserPassword('${escapeJsAttr(u.id)}', '${escapeJsAttr(u.username)}')" ${disAttr}px-2 py-1.5 rounded border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 font-semibold text-[11px]">Reset PW</button>
+                    <button onclick="adminToggleUserStatus('${escapeJsAttr(u.id)}')" ${disAttr}px-2 py-1.5 rounded border border-slate-200 bg-white hover:bg-amber-50 text-slate-700 font-semibold text-[11px]">${isSusp ? 'Aktifkan' : 'Suspend'}</button>
+                    <button onclick="adminDeleteUser('${escapeJsAttr(u.id)}', '${escapeJsAttr(u.username)}')" ${disAttr}px-2 py-1.5 rounded border border-rose-200 bg-white hover:bg-rose-50 text-rose-600 font-semibold text-[11px]">Hapus</button>
                   ` : `
                     ${payload.impersonatingUserId ? `<button onclick="stopAdminImpersonation()" class="px-2.5 py-1.5 rounded bg-slate-900 text-white font-semibold text-[11px]">Kembali ke Akun Ini</button>` : `<span class="text-[11px] font-semibold text-emerald-600 px-2">Akun Super Admin</span>`}
                   `}
@@ -11458,8 +11547,8 @@
                   </div>
                 </div>
                 <div class="flex items-center gap-1.5">
-                  ${!used && !expired ? `<button onclick="copyAdminInviteCode('${escapeHtml(inv.code)}')" class="px-2.5 py-1 rounded bg-slate-900 hover:bg-slate-700 text-white font-semibold text-[11px]">Copy Kode</button>` : ''}
-                  <button onclick="deleteAdminInviteCode('${escapeHtml(inv.code)}')" class="px-2 py-1 rounded border border-rose-200 text-rose-600 hover:bg-rose-50 font-semibold text-[11px]">Hapus</button>
+                  ${!used && !expired ? `<button onclick="copyAdminInviteCode('${escapeJsAttr(inv.code)}')" class="px-2.5 py-1 rounded bg-slate-900 hover:bg-slate-700 text-white font-semibold text-[11px]">Copy Kode</button>` : ''}
+                  <button onclick="deleteAdminInviteCode('${escapeJsAttr(inv.code)}')" class="px-2 py-1 rounded border border-rose-200 text-rose-600 hover:bg-rose-50 font-semibold text-[11px]">Hapus</button>
                 </div>
               </div>
             `;
@@ -11574,9 +11663,19 @@
       }
     }
 
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'hidden' && __cloudSaveTimer) {
+        clearTimeout(__cloudSaveTimer);
+        __cloudSaveTimer = null;
+        if (state.currentView === 'editor') saveStateFromDOM(true);
+        pushWorkspaceToCloud(true);
+      }
+    });
+
     window.addEventListener('beforeunload', () => {
       if (__cloudSaveTimer) {
         clearTimeout(__cloudSaveTimer);
+        __cloudSaveTimer = null;
         pushWorkspaceToCloud(true);
       }
     });

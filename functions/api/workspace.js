@@ -53,6 +53,26 @@ export async function onRequestPut(context) {
     return jsonResponse({ error: 'Field data workspace wajib berupa objek.' }, 400);
   }
 
+  const forceSave = body?.force === true;
+  const baseUpdatedAt = typeof body?.baseUpdatedAt === 'string' ? body.baseUpdatedAt : null;
+
+  // Optimistic Concurrency Check: prevent stale background tabs/devices from overwriting newer work
+  if (!forceSave && baseUpdatedAt) {
+    const existing = await env.DB.prepare(
+      'SELECT updated_at FROM workspaces WHERE user_id = ?'
+    ).bind(targetUserId).first();
+    if (existing?.updated_at && existing.updated_at !== baseUpdatedAt) {
+      return jsonResponse(
+        {
+          error: 'CONFLICT',
+          message: 'Workspace telah diperbarui dari tab atau perangkat lain.',
+          serverUpdatedAt: existing.updated_at
+        },
+        409
+      );
+    }
+  }
+
   const serialized = JSON.stringify(workspaceData);
   if (serialized.length > MAX_WORKSPACE_BYTES) {
     return jsonResponse(

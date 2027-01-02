@@ -102,6 +102,52 @@ export function isSameOriginRequest(request) {
   return true;
 }
 
+const RATE_LIMIT_WINDOW_SEC = 10 * 60; // 10 minutes
+const RATE_LIMIT_MAX_FAILS = 8;
+
+export function getClientIp(request) {
+  return (
+    request.headers.get('CF-Connecting-IP') ||
+    (request.headers.get('X-Forwarded-For') || '').split(',')[0].trim() ||
+    'unknown'
+  ).slice(0, 64);
+}
+
+export async function isRateLimited(request, env) {
+  if (!env.DB) return false;
+  const ip = getClientIp(request);
+  const cutoff = Math.floor(Date.now() / 1000) - RATE_LIMIT_WINDOW_SEC;
+  try {
+    const row = await env.DB.prepare(
+      'SELECT COUNT(*) AS cnt FROM auth_attempts WHERE ip = ? AND attempted_at >= ?'
+    ).bind(ip, cutoff).first();
+    return (row?.cnt || 0) >= RATE_LIMIT_MAX_FAILS;
+  } catch {
+    return false;
+  }
+}
+
+export async function recordFailedAuthAttempt(request, env) {
+  if (!env.DB) return;
+  const ip = getClientIp(request);
+  const nowSec = Math.floor(Date.now() / 1000);
+  const pruneCutoff = nowSec - RATE_LIMIT_WINDOW_SEC * 2;
+  try {
+    await env.DB.prepare('DELETE FROM auth_attempts WHERE attempted_at < ?').bind(pruneCutoff).run();
+    await env.DB.prepare('INSERT INTO auth_attempts (ip, attempted_at) VALUES (?, ?)').bind(ip, nowSec).run();
+  } catch {
+    // Ignore if table not yet migrated in custom test harness
+  }
+}
+
+export async function clearFailedAuthAttempts(request, env) {
+  if (!env.DB) return;
+  const ip = getClientIp(request);
+  try {
+    await env.DB.prepare('DELETE FROM auth_attempts WHERE ip = ?').bind(ip).run();
+  } catch {}
+}
+
 async function hmacSign(secret, payload) {
   const enc = new TextEncoder();
   const key = await crypto.subtle.importKey(
