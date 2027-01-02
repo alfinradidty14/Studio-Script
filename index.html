@@ -1018,11 +1018,18 @@
           <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i>
         </button>
 
+        <button onclick="openQuickJumpModal()" title="Quick Jump — Cari Scene, Modul, atau Proyek (⌘K)"
+          class="hidden md:inline-flex h-8 px-2.5 rounded-[5px] border border-slate-200 bg-slate-50/80 hover:bg-slate-100 text-slate-500 hover:text-slate-800 text-xs items-center gap-2 transition">
+          <i data-lucide="search" class="w-3.5 h-3.5"></i>
+          <span>Quick Jump</span>
+          <kbd class="px-1.5 py-0.2 rounded bg-white border border-slate-200 font-mono text-[10px] text-slate-400">⌘K</kbd>
+        </button>
+
         <div class="flex items-center gap-2 pl-2.5 border-l border-slate-200">
-          <span id="cloud-sync-pill" title="Status Cloud Sync" class="hidden sm:inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-slate-100 text-[10px] font-semibold text-slate-500">
+          <button type="button" id="cloud-sync-pill" onclick="manualCloudSyncNow()" title="Klik untuk Sync ke Cloud Sekarang" class="hidden sm:inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-slate-100 hover:bg-slate-200/80 text-[10px] font-semibold text-slate-600 transition cursor-pointer">
             <span id="cloud-sync-dot" class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
             <span id="cloud-sync-label">Cloud</span>
-          </span>
+          </button>
 
           <!-- Interactive Profile Dropdown Menu -->
           <div id="profile-menu-wrapper" class="relative">
@@ -1196,7 +1203,7 @@
           </button>
 
           <button onclick="renameActiveDraftPrompt()" title="Click to rename screenplay"
-            class="flex items-center gap-1.5 text-left min-w-0 group">
+            class="hidden sm:flex items-center gap-1.5 text-left min-w-0 group">
             <span id="editor-draft-title-display" class="text-[13px] font-semibold text-[#3655b3] group-hover:text-[#274299] truncate max-w-[180px]">MV - NERDOS BAND</span>
           </button>
 
@@ -1291,10 +1298,10 @@
           <span id="writer-lock-pill" class="hidden"></span>
 
           <!-- Signature Blue Sync to Project CTA -->
-          <button id="header-sync-btn" onclick="openSyncDiffModal()"
-            class="h-8 px-3.5 rounded-[6px] bg-[#4361ee] hover:bg-[#3451d9] text-white text-xs font-semibold flex items-center gap-1.5 shadow-2xs transition">
+          <button id="header-sync-btn" onclick="openSyncDiffModal()" title="Sync Screenplay to Project"
+            class="h-8 px-2.5 sm:px-3.5 rounded-[6px] bg-[#4361ee] hover:bg-[#3451d9] text-white text-xs font-semibold flex items-center gap-1.5 shadow-2xs transition">
             <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i>
-            <span id="header-sync-label">Sync to Project</span>
+            <span id="header-sync-label" class="hidden sm:inline">Sync to Project</span>
           </button>
 
           <!-- Add Margin Note Square -->
@@ -1447,7 +1454,9 @@
       </div>
 
       <!-- Writer Main Workspace -->
-      <div class="flex-1 flex overflow-hidden">
+      <div class="flex-1 flex overflow-hidden relative">
+        <!-- Mobile / Tablet Tap-Outside Backdrop for Slide-Over Drawer -->
+        <div id="writer-drawer-backdrop" onclick="toggleWriterLeftDrawer()" class="hidden lg:hidden no-print fixed inset-0 bg-slate-900/35 backdrop-blur-[1px] z-40"></div>
         <!-- Collapsible Left Companion Drawer (Scenes | Outline | Notes | Versions) -->
         <aside id="writer-left-drawer" class="no-print w-68 bg-white border-r border-[#e5e8ef] flex flex-col flex-shrink-0 select-text transition-all duration-200">
           <div class="grid grid-cols-4 border-b border-[#e5e8ef] bg-[#fafbfd] text-[11px] font-semibold flex-shrink-0">
@@ -2745,7 +2754,7 @@
         <div class="p-3.5 rounded-lg bg-slate-50 border border-slate-200 flex flex-wrap items-end gap-2.5">
           <div class="flex-1 min-w-[180px]">
             <label class="block text-[10.5px] font-bold uppercase tracking-wider text-slate-500 mb-1">Catatan Penerima (Opsional)</label>
-            <input id="admin-invite-note" type="text" placeholder="mis. Untuk Budi — Editor TVC" class="w-full px-3 py-1.5 rounded border border-slate-300 bg-white text-xs focus:outline-none focus:border-[#4361ee]" />
+            <input id="admin-invite-note" type="text" onkeydown="if(event.key==='Enter'){event.preventDefault();createAdminInviteCode();}" placeholder="mis. Untuk Budi — Editor TVC" class="w-full px-3 py-1.5 rounded border border-slate-300 bg-white text-xs focus:outline-none focus:border-[#4361ee]" />
           </div>
           <div class="w-36">
             <label class="block text-[10.5px] font-bold uppercase tracking-wider text-slate-500 mb-1">Masa Berlaku</label>
@@ -2788,7 +2797,7 @@
         <div class="space-y-2">
           <label class="block text-[10.5px] font-bold uppercase tracking-wider text-slate-500">Nama Tampilan</label>
           <div class="flex items-center gap-2">
-            <input id="acc-display-name" type="text" placeholder="Nama lengkap" class="flex-1 px-3 py-2 rounded-md border border-slate-300 focus:outline-none focus:border-[#4361ee]" />
+            <input id="acc-display-name" type="text" onkeydown="if(event.key==='Enter'){event.preventDefault();saveAccountDisplayName();}" placeholder="Nama lengkap" class="flex-1 px-3 py-2 rounded-md border border-slate-300 focus:outline-none focus:border-[#4361ee]" />
             <button onclick="saveAccountDisplayName()" class="px-3.5 py-2 rounded-md bg-[#1e212b] hover:bg-slate-900 text-white font-semibold">Simpan</button>
           </div>
         </div>
@@ -2797,13 +2806,51 @@
           <div class="text-[10.5px] font-bold uppercase tracking-wider text-slate-500">Ubah Password</div>
           <input id="acc-cur-pw" type="password" placeholder="Password saat ini" class="w-full px-3 py-2 rounded-md border border-slate-300 focus:outline-none focus:border-[#4361ee]" />
           <input id="acc-new-pw" type="password" placeholder="Password baru (min. 6 karakter)" class="w-full px-3 py-2 rounded-md border border-slate-300 focus:outline-none focus:border-[#4361ee]" />
-          <input id="acc-new-pw2" type="password" placeholder="Ulangi password baru" class="w-full px-3 py-2 rounded-md border border-slate-300 focus:outline-none focus:border-[#4361ee]" />
+          <input id="acc-new-pw2" type="password" onkeydown="if(event.key==='Enter'){event.preventDefault();saveAccountPassword();}" placeholder="Ulangi password baru" class="w-full px-3 py-2 rounded-md border border-slate-300 focus:outline-none focus:border-[#4361ee]" />
           <button onclick="saveAccountPassword()" class="w-full py-2 rounded-md bg-[#4361ee] hover:bg-[#3451d6] text-white font-semibold">Perbarui Password</button>
         </div>
       </div>
       <div class="px-5 py-3 bg-slate-50 border-t border-slate-200 flex justify-end">
         <button onclick="closeAccountSettingsModal()" class="px-3.5 py-1.5 rounded border border-slate-300 bg-white hover:bg-slate-100 font-semibold text-slate-700">Tutup</button>
       </div>
+    </div>
+  </div>
+
+  <!-- ========================================================= -->
+  <!-- MODAL 8: STUDIO QUICK INPUT MODAL (Replaces native prompt)-->
+  <!-- ========================================================= -->
+  <div id="studio-prompt-modal" class="hidden no-print fixed inset-0 z-[70] bg-slate-900/55 backdrop-blur-xs flex items-center justify-center p-4 select-text">
+    <div class="bg-white rounded-xl shadow-2xl border border-slate-200 w-full max-w-sm overflow-hidden text-xs">
+      <div class="px-5 py-3.5 bg-[#14171f] text-white flex items-center justify-between">
+        <h3 id="sprompt-title" class="font-bold text-sm">Input</h3>
+        <button onclick="closeStudioPromptModal()" class="p-1 rounded hover:bg-white/10 text-slate-300 hover:text-white"><i data-lucide="x" class="w-4 h-4"></i></button>
+      </div>
+      <div class="p-5 space-y-3">
+        <p id="sprompt-desc" class="text-slate-500 leading-relaxed"></p>
+        <input id="sprompt-input" type="text"
+          onkeydown="if(event.key==='Enter'){event.preventDefault();submitStudioPromptModal();} else if(event.key==='Escape'){closeStudioPromptModal();}"
+          class="w-full px-3 py-2.5 rounded-lg border border-slate-300 text-slate-900 font-medium focus:outline-none focus:border-[#4361ee] focus:ring-2 focus:ring-[#4361ee]/15" />
+      </div>
+      <div class="px-5 py-3 bg-slate-50 border-t border-slate-200 flex justify-end gap-2">
+        <button onclick="closeStudioPromptModal()" class="px-3.5 py-1.5 rounded-md border border-slate-300 bg-white hover:bg-slate-100 font-semibold text-slate-700">Batal</button>
+        <button id="sprompt-ok-btn" onclick="submitStudioPromptModal()" class="px-4 py-1.5 rounded-md bg-[#4361ee] hover:bg-[#3451d6] text-white font-semibold">Simpan</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========================================================= -->
+  <!-- MODAL 9: QUICK JUMP COMMAND PALETTE (⌘K / Ctrl+K)         -->
+  <!-- ========================================================= -->
+  <div id="quick-jump-modal" onclick="if(event.target===this) closeQuickJumpModal()" class="hidden no-print fixed inset-0 z-[75] bg-slate-900/50 backdrop-blur-xs flex items-start justify-center pt-[12vh] p-4 select-text">
+    <div class="bg-white rounded-xl shadow-2xl border border-slate-200 w-full max-w-lg overflow-hidden text-xs">
+      <div class="px-4 py-3 border-b border-slate-200 flex items-center gap-2.5">
+        <i data-lucide="search" class="w-4 h-4 text-[#4361ee] flex-shrink-0"></i>
+        <input id="qjump-input" type="text" oninput="renderQuickJumpResults()" onkeydown="handleQuickJumpKeydown(event)"
+          placeholder="Cari modul, lompat ke scene, atau ganti project..."
+          class="flex-1 text-sm text-slate-900 focus:outline-none bg-transparent" />
+        <kbd class="px-1.5 py-0.5 rounded bg-slate-100 text-[10px] font-mono text-slate-400">ESC</kbd>
+      </div>
+      <div id="qjump-results" class="max-h-80 overflow-y-auto p-2 space-y-0.5"></div>
     </div>
   </div>
 
@@ -4326,6 +4373,11 @@
         lockBtn.className = draft.lockedScenes
           ? 'w-8 h-8 rounded-[6px] bg-[#f5820b] text-white shadow-2xs flex items-center justify-center transition'
           : 'w-8 h-8 rounded-[6px] bg-[#eef1fb] text-slate-600 hover:text-slate-900 flex items-center justify-center transition';
+        lockBtn.innerHTML = `<i data-lucide="${draft.lockedScenes ? 'lock' : 'lock-open'}" class="w-3.5 h-3.5"></i>`;
+      }
+      const drawerBackdrop = document.getElementById('writer-drawer-backdrop');
+      if (drawerBackdrop) {
+        drawerBackdrop.classList.toggle('hidden', !!draft.leftDrawerHidden || window.innerWidth >= 1024);
       }
 
       const sheet = document.getElementById('screenplay-sheet');
@@ -4606,20 +4658,31 @@
       if (!draft) return;
       const inp = document.getElementById('new-beat-input');
       const actSel = document.getElementById('new-beat-act');
-      let txt = inp ? inp.value.trim() : '';
-      if (!txt) {
-        txt = (prompt('Tulis Story Beat / Scene Card baru:') || '').trim();
+      const commitBeat = (rawTxt) => {
+        const clean = (rawTxt || '').trim();
+        if (!clean) return;
+        draft.outlineBeats.push({
+          id: 'bt_' + Date.now(),
+          act: actSel ? actSel.value : 'BEAT',
+          title: clean,
+          done: false
+        });
+        if (inp) inp.value = '';
+        saveStateToStorage();
+        renderWriterOutlineTab();
+      };
+      const txt = inp ? inp.value.trim() : '';
+      if (txt) {
+        commitBeat(txt);
+      } else {
+        openStudioPromptModal({
+          title: 'Tambah Story Beat',
+          desc: 'Tulis Story Beat atau Scene Card baru untuk outline naskah:',
+          placeholder: 'Contoh: Protagonis menemukan petunjuk utama...',
+          okLabel: 'Tambah Beat',
+          onSubmit: commitBeat
+        });
       }
-      if (!txt) return;
-      draft.outlineBeats.push({
-        id: 'bt_' + Date.now(),
-        act: actSel ? actSel.value : 'BEAT',
-        title: txt,
-        done: false
-      });
-      if (inp) inp.value = '';
-      saveStateToStorage();
-      renderWriterOutlineTab();
     }
 
     function toggleOutlineBeat(idx) {
@@ -5406,14 +5469,21 @@
       const sc = scenes[sceneIdx];
       if (!sc) return;
       const currentCode = sc.getAttribute('data-scene-code') || String(sceneIdx + 1);
-      const nextCode = prompt('Custom Scene Number (mis. 1A, 2B, 10):', currentCode);
-      if (!nextCode || !nextCode.trim()) return;
-      pushWriterHistory();
-      draft.lockedScenes = true;
-      sc.setAttribute('data-scene-code', nextCode.trim().toUpperCase());
-      applyWriterLayoutPrefs();
-      markDraftUnsynced();
-      saveStateFromDOM(true);
+      openStudioPromptModal({
+        title: 'Custom Scene Number',
+        desc: 'Masukkan kode nomor scene kustom (mis. 1A, 2B, 10):',
+        defaultValue: currentCode,
+        okLabel: 'Kunci Nomor',
+        onSubmit: (nextCode) => {
+          if (!nextCode || !nextCode.trim()) return;
+          pushWriterHistory();
+          draft.lockedScenes = true;
+          sc.setAttribute('data-scene-code', nextCode.trim().toUpperCase());
+          applyWriterLayoutPrefs();
+          markDraftUnsynced();
+          saveStateFromDOM(true);
+        }
+      });
     }
 
     function toggleOmitSceneAtIndex(sceneIdx) {
@@ -5789,6 +5859,13 @@
     }
 
     function scrollToSceneIndex(sceneIdx) {
+      if (window.innerWidth < 1024) {
+        const draft = getActiveDraft();
+        if (draft && !draft.leftDrawerHidden) {
+          draft.leftDrawerHidden = true;
+          applyWriterLayoutPrefs();
+        }
+      }
       const sheet = document.getElementById('screenplay-sheet');
       const scenes = Array.from(sheet.querySelectorAll('p[data-type="scene"]'));
       if (scenes[sceneIdx]) {
@@ -5798,6 +5875,13 @@
     }
 
     function scrollToAvSegment(segIdx) {
+      if (window.innerWidth < 1024) {
+        const draft = getActiveDraft();
+        if (draft && !draft.leftDrawerHidden) {
+          draft.leftDrawerHidden = true;
+          applyWriterLayoutPrefs();
+        }
+      }
       const el = document.getElementById(`av-seg-card-${segIdx}`);
       if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
     }
@@ -5871,12 +5955,19 @@
     function renameActiveDraftPrompt() {
       const draft = getActiveDraft();
       if (!draft) return;
-      const nextTitle = prompt('Rename Script Draft Title:', draft.title);
-      if (!nextTitle || !nextTitle.trim()) return;
-      draft.title = nextTitle.trim().toUpperCase();
-      if (draft.titlePage) draft.titlePage.title = draft.title;
-      saveStateFromDOM();
-      renderEditor();
+      openStudioPromptModal({
+        title: 'Ubah Judul Script',
+        desc: 'Masukkan judul naskah / draft aktif:',
+        defaultValue: draft.title,
+        okLabel: 'Simpan Judul',
+        onSubmit: (nextTitle) => {
+          if (!nextTitle || !nextTitle.trim()) return;
+          draft.title = nextTitle.trim().toUpperCase();
+          if (draft.titlePage) draft.titlePage.title = draft.title;
+          saveStateFromDOM();
+          renderEditor();
+        }
+      });
     }
 
     // ==========================================================
@@ -6958,6 +7049,20 @@
       if (state.currentView === 'editor') saveStateFromDOM();
       const draft = getActiveDraft();
       if (!draft) return [];
+      if (draft.scriptMode === 'av' && Array.isArray(draft.avSegments) && draft.avSegments.length > 0) {
+        return draft.avSegments.map((seg, i) => {
+          const segBlocks = [];
+          (seg.rows || []).forEach(r => {
+            if (r.visual) segBlocks.push({ type: 'action', text: r.visual });
+            if (r.audio) segBlocks.push({ type: 'dialogue', text: r.audio });
+          });
+          return {
+            num: String(i + 1),
+            heading: seg.title || `SEGMENT ${i + 1}`,
+            eighths: calculateEighths(segBlocks)
+          };
+        });
+      }
       const list = [];
       let cur = null;
       (draft.blocks || []).forEach(b => {
@@ -7298,39 +7403,54 @@
       const sc = proj.production?.scenes?.[sceneIdx];
       if (!sc) return;
       const existingLoc = (proj.locations || []).find(l => (l.setName || '').toUpperCase() === (sc.location || '').toUpperCase());
-      const val = prompt(`Assign Real Shooting Location for "${sc.heading}":`, existingLoc?.realName || sc.shootLocation || sc.location || '');
-      if (val === null) return;
-      sc.shootLocation = val.trim();
-      if (existingLoc) existingLoc.realName = val.trim();
-      else {
-        proj.locations.push({
-          id: 'loc_' + Date.now(),
-          setName: (sc.location || 'SET').toUpperCase(),
-          realName: val.trim(),
-          address: val.trim(),
-          mapsUrl: '',
-          permitStatus: 'Scouted',
-          parking: '',
-          hospital: 'RS Umum Terdekat',
-          notes: '',
-          photo: ''
-        });
-      }
-      saveStateToStorage();
-      renderBreakdownView();
+      openStudioPromptModal({
+        title: 'Assign Shooting Location',
+        desc: `Tentukan lokasi syuting asli untuk "${sc.heading}":`,
+        defaultValue: existingLoc?.realName || sc.shootLocation || sc.location || '',
+        placeholder: 'Contoh: Studio Aphi / Jl. Tunjungan No. 12',
+        okLabel: 'Simpan Lokasi',
+        onSubmit: (val) => {
+          const clean = (val || '').trim();
+          sc.shootLocation = clean;
+          if (existingLoc) existingLoc.realName = clean;
+          else if (clean) {
+            proj.locations.push({
+              id: 'loc_' + Date.now(),
+              setName: (sc.location || 'SET').toUpperCase(),
+              realName: clean,
+              address: clean,
+              mapsUrl: '',
+              permitStatus: 'Scouted',
+              parking: '',
+              hospital: 'RS Umum Terdekat',
+              notes: '',
+              photo: ''
+            });
+          }
+          saveStateToStorage();
+          renderBreakdownView();
+        }
+      });
     }
 
     function addNewSceneFromBreakdown() {
-      const slug = prompt('New Scene Heading (Slugline):', 'INT. NEW LOCATION - DAY');
-      if (!slug || !slug.trim()) return;
-      const draft = getActiveDraft();
-      if (!draft) return;
-      draft.blocks.push({ id: makeBlockId(), type: 'scene', text: slug.trim().toUpperCase() });
-      draft.blocks.push({ id: makeBlockId(), type: 'action', text: '' });
-      syncScriptToProduction(false);
-      saveStateToStorage();
-      renderBreakdownView();
-      showToast('New scene added & synced!');
+      openStudioPromptModal({
+        title: 'Tambah Scene Baru',
+        desc: 'Masukkan Scene Heading (Slugline) baru:',
+        defaultValue: 'INT. NEW LOCATION - DAY',
+        okLabel: 'Tambah Scene',
+        onSubmit: (slug) => {
+          if (!slug || !slug.trim()) return;
+          const draft = getActiveDraft();
+          if (!draft) return;
+          draft.blocks.push({ id: makeBlockId(), type: 'scene', text: slug.trim().toUpperCase() });
+          draft.blocks.push({ id: makeBlockId(), type: 'action', text: '' });
+          syncScriptToProduction(false);
+          saveStateToStorage();
+          renderBreakdownView();
+          showToast('New scene added & synced!');
+        }
+      });
     }
 
     function saveBreakdownSceneNotes(val) {
@@ -7691,18 +7811,25 @@
     }
 
     function promptAddGlobalElement() {
-      const name = prompt('New Breakdown Element Name (e.g. VINTAGE CAMERA / MOTORCYCLE):');
-      if (!name || !name.trim()) return;
       const proj = getActiveProject();
       const sc = proj.production?.scenes?.[0];
       if (!sc) { showToast('Create at least 1 scene first.'); return; }
-      const flt = document.getElementById('el-cat-filter')?.value;
-      const catId = (flt && flt !== 'all') ? flt : 'props';
-      const clean = name.trim().toUpperCase();
-      if (!sc.elements[catId].includes(clean)) sc.elements[catId].push(clean);
-      saveStateToStorage();
-      renderElementsView();
-      showToast(`Added "${clean}" to Scene #${sc.sceneNumber}`);
+      openStudioPromptModal({
+        title: 'Tambah Breakdown Element',
+        desc: 'Masukkan nama elemen produksi baru (Props, Wardrobe, Vehicles, dll.):',
+        placeholder: 'Contoh: VINTAGE CAMERA / MOTORCYCLE',
+        okLabel: 'Tambah Element',
+        onSubmit: (name) => {
+          if (!name || !name.trim()) return;
+          const flt = document.getElementById('el-cat-filter')?.value;
+          const catId = (flt && flt !== 'all') ? flt : 'props';
+          const clean = name.trim().toUpperCase();
+          if (!sc.elements[catId].includes(clean)) sc.elements[catId].push(clean);
+          saveStateToStorage();
+          renderElementsView();
+          showToast(`Added "${clean}" to Scene #${sc.sceneNumber}`);
+        }
+      });
     }
 
     function deleteGlobalElement(catId, elName) {
@@ -9169,12 +9296,20 @@
       showToast('End of Day Break added!');
     }
     function addStripBanner() {
-      const txt = prompt('Banner Text (e.g. Company Move / Meal Break - 1h):', 'Company Move');
-      if (!txt) return;
-      const proj = getActiveProject();
-      proj.production.stripOrder.push({ type: 'banner', id: 'bn_' + Date.now(), text: txt.trim() });
-      saveStateToStorage();
-      renderPlanView();
+      openStudioPromptModal({
+        title: 'Tambah Stripboard Banner',
+        desc: 'Masukkan catatan jeda / perpindahan unit di jadwal syuting:',
+        defaultValue: 'Company Move',
+        placeholder: 'Contoh: Company Move / Meal Break - 1h',
+        okLabel: 'Tambah Banner',
+        onSubmit: (txt) => {
+          if (!txt || !txt.trim()) return;
+          const proj = getActiveProject();
+          proj.production.stripOrder.push({ type: 'banner', id: 'bn_' + Date.now(), text: txt.trim() });
+          saveStateToStorage();
+          renderPlanView();
+        }
+      });
     }
     function removeStripItem(idx) {
       const proj = getActiveProject();
@@ -9528,23 +9663,30 @@
     }
 
     function addCustomLocation() {
-      const setName = prompt('Nama Set / Lokasi Baru (contoh: BASECAMP UNIT / ROOFTOP STUDIO):');
-      if (!setName || !setName.trim()) return;
-      const proj = getActiveProject();
-      proj.locations.push({
-        id: 'loc_' + Date.now(),
-        setName: setName.trim().toUpperCase(),
-        realName: '',
-        address: '',
-        mapsUrl: '',
-        permitStatus: 'Scouted',
-        parking: '',
-        hospital: 'RS Umum Terdekat',
-        notes: '',
-        photo: ''
+      openStudioPromptModal({
+        title: 'Tambah Set / Lokasi Baru',
+        desc: 'Masukkan nama set atau lokasi produksi baru:',
+        placeholder: 'Contoh: BASECAMP UNIT / ROOFTOP STUDIO',
+        okLabel: 'Tambah Lokasi',
+        onSubmit: (setName) => {
+          if (!setName || !setName.trim()) return;
+          const proj = getActiveProject();
+          proj.locations.push({
+            id: 'loc_' + Date.now(),
+            setName: setName.trim().toUpperCase(),
+            realName: '',
+            address: '',
+            mapsUrl: '',
+            permitStatus: 'Scouted',
+            parking: '',
+            hospital: 'RS Umum Terdekat',
+            notes: '',
+            photo: ''
+          });
+          saveStateToStorage();
+          renderLocationsView();
+        }
       });
-      saveStateToStorage();
-      renderLocationsView();
     }
 
     function deleteLocationCard(locId) {
@@ -9684,13 +9826,25 @@
     function handleBinderImageUpload(event) {
       const file = event.target.files?.[0];
       if (!file) return;
-      const caption = prompt('Judul / Catatan Referensi Moodboard:', file.name.replace(/\.[^.]+$/, '')) || 'Lighting / Color Ref';
+      const defaultCaption = file.name.replace(/\.[^.]+$/, '') || 'Lighting / Color Ref';
       compressImageFile(file, 720, (dataUrl) => {
-        const proj = getActiveProject();
-        proj.binder.media.unshift({ id: 'med_' + Date.now(), caption, dataUrl });
-        saveStateToStorage();
-        renderBinderView();
-        showToast('Gambar referensi ditambahkan ke Production Binder!');
+        openStudioPromptModal({
+          title: 'Judul Referensi Moodboard',
+          desc: 'Tambahkan judul atau catatan singkat untuk gambar referensi ini:',
+          defaultValue: defaultCaption,
+          okLabel: 'Simpan ke Binder',
+          onSubmit: (caption) => {
+            const proj = getActiveProject();
+            proj.binder.media.unshift({
+              id: 'med_' + Date.now(),
+              caption: (caption || '').trim() || 'Lighting / Color Ref',
+              dataUrl
+            });
+            saveStateToStorage();
+            renderBinderView();
+            showToast('Gambar referensi ditambahkan ke Production Binder!');
+          }
+        });
       });
     }
 
@@ -10421,35 +10575,42 @@
     function createNewDraftInActiveProject() {
       const proj = getActiveProject();
       const num = proj.drafts.length + 1;
-      const title = prompt('Judul Script Draft Baru:', `${proj.name.toUpperCase()} - DRAFT ${num}`);
-      if (!title) return;
-      const newDraft = {
-        id: 'draft_' + Date.now(),
-        version: 'v' + num,
-        revColor: 'white',
-        title: title.trim().toUpperCase(),
-        author: proj.director || getActiveAccountDisplayName(),
-        createdAt: 'Today',
-        lastSaved: 'Just now',
-        synced: false,
-        showTitlePage: false,
-        outlineBeats: [],
-        outlineNotes: '',
-        blocks: [{ type: 'scene', text: '' }]
-      };
-      ensureProjectModules(proj);
-      proj.drafts.unshift(newDraft);
-      state.activeDraftId = newDraft.id;
-      saveStateToStorage();
-      switchView('editor', true);
-      showToast(`Draft "${newDraft.title}" dibuka!`);
+      openStudioPromptModal({
+        title: 'Buat Draft Script Baru',
+        desc: 'Masukkan judul untuk versi naskah baru:',
+        defaultValue: `${proj.name.toUpperCase()} - DRAFT ${num}`,
+        okLabel: 'Buat Draft',
+        onSubmit: (title) => {
+          if (!title || !title.trim()) return;
+          const newDraft = {
+            id: 'draft_' + Date.now(),
+            version: 'v' + num,
+            revColor: 'white',
+            title: title.trim().toUpperCase(),
+            author: proj.director || getActiveAccountDisplayName(),
+            createdAt: 'Today',
+            lastSaved: 'Just now',
+            synced: false,
+            showTitlePage: false,
+            outlineBeats: [],
+            outlineNotes: '',
+            blocks: [{ type: 'scene', text: '' }]
+          };
+          proj.drafts.unshift(newDraft);
+          ensureProjectModules(proj);
+          state.activeDraftId = newDraft.id;
+          saveStateToStorage();
+          switchView('editor', true);
+          showToast(`Draft "${newDraft.title}" dibuka!`);
+        }
+      });
     }
 
     function deleteProjectFolder(projId) {
       const targetProj = state.projects.find(p => p.id === projId);
       if (!targetProj) return;
       if (state.projects.length <= 1) {
-        alert('Minimal harus terdapat 1 Project aktif di Aphi Studio Project.');
+        showToast('Minimal harus terdapat 1 Project aktif di workspace.');
         return;
       }
       if (!confirm(`Hapus project "${targetProj.name}" beserta seluruh script dan jadwal di dalamnya?`)) return;
@@ -10478,7 +10639,7 @@
           version: 'v1',
           revColor: 'white',
           title: `${proj.name.toUpperCase()} - DRAFT 1`,
-          author: proj.director || 'Alfin Raditya',
+          author: proj.director || getActiveAccountDisplayName(),
           createdAt: 'Today',
           lastSaved: 'Just now',
           synced: false,
@@ -10487,10 +10648,12 @@
           outlineNotes: '',
           blocks: [{ type: 'scene', text: '' }]
         });
+        ensureProjectModules(proj);
       }
       if (state.activeDraftId === draftId) state.activeDraftId = proj.drafts[0].id;
       saveStateToStorage();
-      renderOverview();
+      if (state.currentView === 'editor') renderEditor();
+      else renderOverview();
       updateGlobalHeaderUI();
     }
 
@@ -10588,10 +10751,10 @@
             switchView('editor', true);
             showToast(`Script "${importedDraft.title}" berhasil di-import!`);
           } else {
-            alert('Format JSON tidak dikenali.');
+            showToast('Format file JSON tidak dikenali.');
           }
         } catch (err) {
-          alert('Gagal membaca file JSON.');
+          showToast('Gagal membaca file JSON.');
         }
       };
       reader.readAsText(file);
@@ -11547,7 +11710,10 @@
                   </div>
                 </div>
                 <div class="flex items-center gap-1.5">
-                  ${!used && !expired ? `<button onclick="copyAdminInviteCode('${escapeJsAttr(inv.code)}')" class="px-2.5 py-1 rounded bg-slate-900 hover:bg-slate-700 text-white font-semibold text-[11px]">Copy Kode</button>` : ''}
+                  ${!used && !expired ? `
+                    <button onclick="copyAdminInviteLink('${escapeJsAttr(inv.code)}')" title="Salin link pendaftaran langsung untuk dikirim via WhatsApp" class="px-2.5 py-1 rounded bg-[#4361ee] hover:bg-[#3451d6] text-white font-semibold text-[11px]">Copy Link</button>
+                    <button onclick="copyAdminInviteCode('${escapeJsAttr(inv.code)}')" class="px-2.5 py-1 rounded bg-slate-900 hover:bg-slate-700 text-white font-semibold text-[11px]">Copy Kode</button>
+                  ` : ''}
                   <button onclick="deleteAdminInviteCode('${escapeJsAttr(inv.code)}')" class="px-2 py-1 rounded border border-rose-200 text-rose-600 hover:bg-rose-50 font-semibold text-[11px]">Hapus</button>
                 </div>
               </div>
@@ -11578,7 +11744,14 @@
 
     function copyAdminInviteCode(code) {
       if (navigator.clipboard) navigator.clipboard.writeText(code).catch(() => {});
-      showToast(`Kode verifikasi ${code} disalin! Kirim ke teman Anda.`);
+      showToast(`Kode ${code} disalin!`);
+    }
+
+    function copyAdminInviteLink(code) {
+      const origin = location.protocol === 'file:' ? 'https://studio.aphistudio.my.id' : location.origin;
+      const link = `${origin}/?mode=register&code=${encodeURIComponent(code)}`;
+      if (navigator.clipboard) navigator.clipboard.writeText(link).catch(() => {});
+      showToast('Link pendaftaran langsung disalin! Siap dikirim ke WhatsApp.');
     }
 
     async function deleteAdminInviteCode(code) {
@@ -11635,17 +11808,163 @@
     }
 
     async function adminResetUserPassword(userId, username) {
-      const newPw = prompt(`Masukkan password sementara baru untuk @${username} (min. 6 karakter):`);
-      if (!newPw || newPw.length < 6) return;
-      const res = await fetch('/api/admin/users', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ action: 'reset_password', userId, newPassword: newPw })
+      openStudioPromptModal({
+        title: `Reset Password @${username}`,
+        desc: 'Masukkan password sementara baru (minimal 6 karakter). Sesi lama user otomatis keluar:',
+        defaultValue: '',
+        inputType: 'password',
+        placeholder: 'Minimal 6 karakter...',
+        okLabel: 'Reset Password',
+        onSubmit: async (newPw) => {
+          if (!newPw || newPw.length < 6) {
+            showToast('Password minimal 6 karakter.');
+            return;
+          }
+          const res = await fetch('/api/admin/users', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ action: 'reset_password', userId, newPassword: newPw })
+          });
+          const data = await res.json().catch(() => ({}));
+          if (res.ok) showToast(`Password @${username} berhasil di-reset!`);
+          else showToast(data.error || 'Gagal mereset password.');
+        }
       });
-      const data = await res.json().catch(() => ({}));
-      if (res.ok) showToast(`Password @${username} berhasil di-reset!`);
-      else showToast(data.error || 'Gagal mereset password.');
     }
+
+    // Studio Quick Input Modal & ⌘K Quick Jump Command Palette
+    let __studioPromptCallback = null;
+    function openStudioPromptModal({ title = 'Input', desc = '', defaultValue = '', placeholder = '', inputType = 'text', okLabel = 'Simpan', onSubmit = null }) {
+      const modal = document.getElementById('studio-prompt-modal');
+      const inp = document.getElementById('sprompt-input');
+      if (!modal || !inp) return;
+      __studioPromptCallback = onSubmit;
+      document.getElementById('sprompt-title').textContent = title;
+      document.getElementById('sprompt-desc').textContent = desc;
+      document.getElementById('sprompt-ok-btn').textContent = okLabel;
+      inp.type = inputType;
+      inp.placeholder = placeholder;
+      inp.value = defaultValue || '';
+      modal.classList.remove('hidden');
+      lucide.createIcons();
+      setTimeout(() => { inp.focus(); if (inputType === 'text') inp.select(); }, 30);
+    }
+
+    function closeStudioPromptModal() {
+      const modal = document.getElementById('studio-prompt-modal');
+      if (modal) modal.classList.add('hidden');
+      __studioPromptCallback = null;
+    }
+
+    function submitStudioPromptModal() {
+      const val = document.getElementById('sprompt-input')?.value ?? '';
+      const cb = __studioPromptCallback;
+      closeStudioPromptModal();
+      if (typeof cb === 'function') cb(val);
+    }
+
+    let __quickJumpItems = [];
+    let __quickJumpIdx = 0;
+
+    function openQuickJumpModal() {
+      const modal = document.getElementById('quick-jump-modal');
+      const inp = document.getElementById('qjump-input');
+      if (!modal || !inp) return;
+      inp.value = '';
+      __quickJumpIdx = 0;
+      modal.classList.remove('hidden');
+      renderQuickJumpResults();
+      setTimeout(() => inp.focus(), 20);
+    }
+
+    function closeQuickJumpModal() {
+      const modal = document.getElementById('quick-jump-modal');
+      if (modal) modal.classList.add('hidden');
+    }
+
+    function renderQuickJumpResults() {
+      const q = (document.getElementById('qjump-input')?.value || '').toLowerCase().trim();
+      const box = document.getElementById('qjump-results');
+      if (!box) return;
+      const items = [
+        { group: 'Module', label: 'Write — Screenplay Editor', sub: 'WGA US Letter', icon: 'pen-tool', run: () => { setDraftScriptMode('screenplay'); switchView('editor'); } },
+        { group: 'Module', label: 'Write — 2-Column A/V Script', sub: 'TVC & Commercial', icon: 'tv', run: () => { switchView('editor'); setDraftScriptMode('av'); } },
+        { group: 'Module', label: 'Breakdown & Tagger', sub: 'Tag Cast, Props & Wardrobe', icon: 'tags', run: () => switchView('breakdown') },
+        { group: 'Module', label: 'Visualize — Storyboards & Shot List', sub: 'Camera Setups & Sketcher', icon: 'camera', run: () => switchView('visualize') },
+        { group: 'Module', label: 'Plan — Stripboard & DOOD', sub: 'Shooting Days', icon: 'calendar-range', run: () => switchView('plan') },
+        { group: 'Module', label: 'Shoot — Daily Call Sheet & Sides', sub: 'On-Set Sheet', icon: 'clapperboard', run: () => switchView('shoot') },
+        { group: 'Module', label: 'Locations Manager', sub: 'Sets, Permits & GPS', icon: 'map-pin', run: () => switchView('locations') },
+        { group: 'Module', label: 'Contacts — Cast & Crew', sub: 'Call Times', icon: 'users', run: () => switchView('contacts') },
+        { group: 'Module', label: 'Production Calendar', sub: 'Gantt & Tasks', icon: 'calendar', run: () => switchView('calendar') },
+        { group: 'Module', label: 'All Projects Hub', sub: 'Switch Production', icon: 'folder', run: () => switchView('projects') }
+      ];
+
+      const draft = getActiveDraft();
+      if (draft && Array.isArray(draft.blocks)) {
+        let sIdx = 0;
+        draft.blocks.forEach((b) => {
+          if (b.type === 'scene') {
+            const idxCapture = sIdx++;
+            const code = b.sceneCode || String(idxCapture + 1);
+            items.push({
+              group: 'Scene',
+              label: `Scene ${code} — ${b.text || 'UNTITLED'}`,
+              sub: 'Jump in Editor',
+              icon: 'film',
+              run: () => { switchView('editor'); setDraftScriptMode('screenplay'); setTimeout(() => scrollToSceneIndex(idxCapture), 40); }
+            });
+          }
+        });
+      }
+
+      (state.projects || []).forEach((p) => {
+        items.push({
+          group: 'Project',
+          label: p.name,
+          sub: p.category || 'Production',
+          icon: 'briefcase',
+          run: () => openProjectOverview(p.id)
+        });
+      });
+
+      __quickJumpItems = items.filter((it) => !q || it.label.toLowerCase().includes(q) || it.group.toLowerCase().includes(q) || it.sub.toLowerCase().includes(q)).slice(0, 14);
+      if (__quickJumpIdx >= __quickJumpItems.length) __quickJumpIdx = 0;
+
+      box.innerHTML = __quickJumpItems.length ? __quickJumpItems.map((it, i) => `
+        <button type="button" onclick="executeQuickJumpItem(${i})"
+          class="w-full px-3 py-2 rounded-lg text-left flex items-center justify-between gap-3 transition ${i === __quickJumpIdx ? 'bg-[#eef1fb] text-[#4361ee]' : 'hover:bg-slate-50 text-slate-700'}">
+          <div class="flex items-center gap-2.5 min-w-0">
+            <i data-lucide="${it.icon}" class="w-3.5 h-3.5 flex-shrink-0"></i>
+            <span class="font-semibold truncate">${escapeHtml(it.label)}</span>
+          </div>
+          <span class="text-[10px] font-mono uppercase px-1.5 py-0.5 rounded bg-slate-100 text-slate-500 flex-shrink-0">${escapeHtml(it.group)}</span>
+        </button>
+      `).join('') : '<div class="py-6 text-center text-slate-400">Tidak ada hasil yang cocok.</div>';
+      lucide.createIcons();
+    }
+
+    function handleQuickJumpKeydown(e) {
+      if (e.key === 'Escape') { e.preventDefault(); closeQuickJumpModal(); return; }
+      if (!__quickJumpItems.length) return;
+      if (e.key === 'ArrowDown') { e.preventDefault(); __quickJumpIdx = (__quickJumpIdx + 1) % __quickJumpItems.length; renderQuickJumpResults(); }
+      else if (e.key === 'ArrowUp') { e.preventDefault(); __quickJumpIdx = (__quickJumpIdx - 1 + __quickJumpItems.length) % __quickJumpItems.length; renderQuickJumpResults(); }
+      else if (e.key === 'Enter') { e.preventDefault(); executeQuickJumpItem(__quickJumpIdx); }
+    }
+
+    function executeQuickJumpItem(idx) {
+      const item = __quickJumpItems[idx];
+      closeQuickJumpModal();
+      if (item && typeof item.run === 'function') item.run();
+    }
+
+    document.addEventListener('keydown', (e) => {
+      if ((e.metaKey || e.ctrlKey) && !e.altKey && !e.shiftKey && e.code === 'KeyK') {
+        e.preventDefault();
+        const qm = document.getElementById('quick-jump-modal');
+        if (qm && !qm.classList.contains('hidden')) closeQuickJumpModal();
+        else openQuickJumpModal();
+      }
+    });
 
     async function adminDeleteUser(userId, username) {
       if (!confirm(`Hapus permanen akun @${username} beserta seluruh database proyeknya?`)) return;

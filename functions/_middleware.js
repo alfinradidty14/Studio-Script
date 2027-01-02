@@ -627,6 +627,7 @@ function renderAuthHtml({
             <div class="field">
               <label for="login-username">Username</label>
               <input id="login-username" name="username" type="text" required autocomplete="username"
+                autocapitalize="none" autocorrect="off" spellcheck="false"
                 placeholder="Username" value="${escapeHtml(prefillUser)}" ${!isReg ? 'autofocus' : ''} />
             </div>
 
@@ -661,22 +662,27 @@ function renderAuthHtml({
             <p>Buat akun baru untuk mulai berkarya.</p>
           </div>
 
-          <form method="POST" action="/_studio_auth/register" autocomplete="off" onsubmit="setSubmitting(this, 'Memproses...')">
+          <form method="POST" action="/_studio_auth/register" autocomplete="off" onsubmit="return validateAndSubmitReg(this)">
+            <div id="reg-client-err" class="alert alert-error hidden"></div>
             <div class="field">
               <label for="reg-code">Kode Verifikasi</label>
               <input id="reg-code" name="invite_code" type="text" required class="mono"
+                autocapitalize="characters" autocorrect="off" spellcheck="false"
+                oninput="formatInviteInput(this)"
                 placeholder="APHI-XXXX-XXXX" value="${escapeHtml(prefillCode)}" ${isReg ? 'autofocus' : ''} />
             </div>
 
             <div class="form-grid-2">
               <div class="field">
                 <label for="reg-name">Nama Lengkap</label>
-                <input id="reg-name" name="display_name" type="text" required
+                <input id="reg-name" name="display_name" type="text" required autocomplete="name"
                   placeholder="Nama Lengkap" value="${escapeHtml(prefillName)}" />
               </div>
               <div class="field">
                 <label for="reg-username">Username</label>
                 <input id="reg-username" name="username" type="text" required
+                  autocapitalize="none" autocorrect="off" spellcheck="false"
+                  oninput="this.value = this.value.toLowerCase().replace(/[^a-z0-9._-]/g, '')"
                   placeholder="Username" value="${escapeHtml(prefillUser)}" />
               </div>
             </div>
@@ -734,6 +740,31 @@ function renderAuthHtml({
         btn.disabled = true;
         btn.textContent = label;
       }
+    }
+    function formatInviteInput(inp) {
+      var raw = inp.value.toUpperCase().replace(/[^A-Z0-9]/g, '');
+      if (raw.startsWith('APHI') && raw.length > 4) {
+        var rest = raw.slice(4, 12);
+        inp.value = 'APHI-' + (rest.length > 4 ? rest.slice(0, 4) + '-' + rest.slice(4) : rest);
+      } else {
+        inp.value = inp.value.toUpperCase().trim();
+      }
+    }
+    function validateAndSubmitReg(form) {
+      var errBox = document.getElementById('reg-client-err');
+      var u = document.getElementById('reg-username').value.trim();
+      var p1 = document.getElementById('reg-password').value;
+      var p2 = document.getElementById('reg-password2').value;
+      var showErr = function (msg) {
+        if (errBox) { errBox.textContent = msg; errBox.classList.remove('hidden'); }
+        return false;
+      };
+      if (u.length < 3) return showErr('Username minimal 3 karakter.');
+      if (p1.length < 6) return showErr('Password minimal 6 karakter.');
+      if (p1 !== p2) return showErr('Konfirmasi password belum sama.');
+      if (errBox) errBox.classList.add('hidden');
+      setSubmitting(form, 'Memproses...');
+      return true;
     }
   </script>
 </body>
@@ -991,9 +1022,10 @@ export async function onRequest(context) {
   if (!auth) {
     const adminRow = await env.DB.prepare("SELECT COUNT(*) AS cnt FROM users WHERE role = 'admin'").first();
     const setupMissing = (adminRow?.cnt || 0) === 0 && !env.STUDIO_AUTH_PASS;
-    const requested = sanitizeNextPath(url.pathname + url.search);
-    const tabMode = url.searchParams.get('mode') === 'register' ? 'register' : 'login';
-    return htmlResponse(renderAuthHtml({ mode: tabMode, setupMissing, nextPath: requested }), 200);
+    const urlCode = (url.searchParams.get('code') || '').trim().toUpperCase().slice(0, 24);
+    const requested = sanitizeNextPath(url.pathname);
+    const tabMode = (url.searchParams.get('mode') === 'register' || !!urlCode) ? 'register' : 'login';
+    return htmlResponse(renderAuthHtml({ mode: tabMode, setupMissing, nextPath: requested, prefillCode: urlCode }), 200);
   }
 
   const response = await context.next();
